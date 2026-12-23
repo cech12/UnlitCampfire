@@ -28,7 +28,10 @@ public final class SleepTests {
     private SleepTests() {}
 
     public static void register(UnlitCampfireGameTests.TestCollector tests) {
-        tests.add("sleep/sleeping_players", SleepTests::sleepingPlayers);
+        tests.add("sleep/sleeping_players", helper -> helper.startSequence()
+                // the level needs a tick to get dark after the test environment has changed the time
+                .thenWaitUntil(() -> helper.assertTrue(helper.getLevel().isDarkOutside(), "it is not dark"))
+                .thenExecute(() -> sleepingPlayers(helper)));
         tests.add("sleep/option", SleepTests::option);
         tests.add("sleep/not_affected_campfires", SleepTests::notAffectedCampfires);
         tests.add("sleep/campfire_that_was_not_saved", SleepTests::campfireThatWasNotSaved);
