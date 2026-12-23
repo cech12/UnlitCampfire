@@ -6,6 +6,7 @@ import de.cech12.unlitcampfire.gametest.Config;
 import de.cech12.unlitcampfire.gametest.GameTestPlatform;
 import de.cech12.unlitcampfire.gametest.KnownIssues;
 import de.cech12.unlitcampfire.gametest.Platforms;
+import de.cech12.unlitcampfire.gametest.Night;
 import de.cech12.unlitcampfire.gametest.TestUtils;
 import de.cech12.unlitcampfire.gametest.UnlitCampfireGameTests;
 import net.minecraft.core.BlockPos;
@@ -28,10 +29,7 @@ public final class SleepTests {
     private SleepTests() {}
 
     public static void register(UnlitCampfireGameTests.TestCollector tests) {
-        tests.add("sleep/sleeping_players", helper -> helper.startSequence()
-                // the level needs a tick to get dark after the test environment has changed the time
-                .thenWaitUntil(() -> helper.assertTrue(helper.getLevel().isDarkOutside(), "it is not dark"))
-                .thenExecute(() -> sleepingPlayers(helper)));
+        tests.add("sleep/sleeping_players", helper -> Night.run(helper, () -> sleepingPlayers(helper)));
         tests.add("sleep/option", SleepTests::option);
         tests.add("sleep/not_affected_campfires", SleepTests::notAffectedCampfires);
         tests.add("sleep/campfire_that_was_not_saved", SleepTests::campfireThatWasNotSaved);
