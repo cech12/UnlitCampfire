@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "unlitcampfire:burning/still_cooks_food",
+  "environment": "unlitcampfire:default",
+  "structure": "unlitcampfire:platform",
+  "max_ticks": 100
+}

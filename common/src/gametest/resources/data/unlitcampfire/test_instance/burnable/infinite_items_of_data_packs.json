@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "unlitcampfire:burnable/infinite_items_of_data_packs",
+  "environment": "unlitcampfire:default",
+  "structure": "unlitcampfire:platform",
+  "max_ticks": 100
+}
