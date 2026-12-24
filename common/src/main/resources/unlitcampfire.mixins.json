@@ -5,7 +5,8 @@
   "mixins": [
     "BlockStateBaseMixin",
     "CampfireBlockEntityMixin",
-    "CampfireBlockMixin"
+    "CampfireBlockMixin",
+    "IdMapperMixin"
   ],
   "client": [
   ],
