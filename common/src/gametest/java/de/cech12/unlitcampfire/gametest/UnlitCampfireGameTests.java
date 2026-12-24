@@ -2,6 +2,7 @@ package de.cech12.unlitcampfire.gametest;
 
 import com.mojang.serialization.MapCodec;
 import de.cech12.unlitcampfire.Constants;
+import de.cech12.unlitcampfire.gametest.tests.BlockStateTests;
 import de.cech12.unlitcampfire.gametest.tests.BurnableTests;
 import de.cech12.unlitcampfire.gametest.tests.BurningTests;
 import de.cech12.unlitcampfire.gametest.tests.ConfigTests;
@@ -43,6 +44,7 @@ public final class UnlitCampfireGameTests {
                     throw new IllegalStateException("Duplicate game test " + id);
                 }
             };
+            BlockStateTests.register(collector);
             BurnableTests.register(collector);
             BurningTests.register(collector);
             ConfigTests.register(collector);

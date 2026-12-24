@@ -138,6 +138,12 @@ are affected by a known issue (see below).
 | Generated campfires burn infinitely | `burning/generated_campfires` (KI-1) |
 | Vanilla cooking still works | `burning/still_cooks_food` |
 
+### Block states
+
+| Feature | Test(s) |
+|---|---|
+| The network ids of the vanilla block states are not shifted by the additional campfire states (#93) | `blockstate/vanilla_ids_are_not_shifted` |
+
 ### Burnables
 
 | Feature | Test(s) |
