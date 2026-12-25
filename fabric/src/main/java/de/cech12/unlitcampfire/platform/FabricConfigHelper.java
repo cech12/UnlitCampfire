@@ -1,12 +1,16 @@
 package de.cech12.unlitcampfire.platform;
 
 import de.cech12.unlitcampfire.Constants;
+import de.cech12.unlitcampfire.mixinaccess.ICampfireBlockMixin;
 import de.cech12.unlitcampfire.platform.services.IConfigHelper;
 import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.ConfigData;
+import me.shedaniel.autoconfig.ConfigHolder;
 import me.shedaniel.autoconfig.annotation.Config;
 import me.shedaniel.autoconfig.annotation.ConfigEntry;
 import me.shedaniel.autoconfig.serializer.Toml4jConfigSerializer;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.level.block.Blocks;
 
 /**
  * The config service implementation for Fabric.
@@ -94,7 +98,16 @@ public class FabricConfigHelper implements ConfigData, IConfigHelper {
 
     @Override
     public void init() {
-        AutoConfig.register(FabricConfigHelper.class, Toml4jConfigSerializer::new);
+        ConfigHolder<FabricConfigHelper> holder = AutoConfig.register(FabricConfigHelper.class, Toml4jConfigSerializer::new);
+        holder.registerLoadListener((configHolder, config) -> updateGeneratedCampfires(config));
+        holder.registerSaveListener((configHolder, config) -> updateGeneratedCampfires(config));
+        updateGeneratedCampfires(holder.getConfig());
+    }
+
+    private static InteractionResult updateGeneratedCampfires(FabricConfigHelper config) {
+        ((ICampfireBlockMixin) Blocks.CAMPFIRE).unlitCampfire$setGeneratedLitInfinitely(config.CAMPFIRE.GENERATED_CAMPFIRE_IS_LIT_INFINITELY);
+        ((ICampfireBlockMixin) Blocks.SOUL_CAMPFIRE).unlitCampfire$setGeneratedLitInfinitely(config.SOUL_CAMPFIRE.GENERATED_SOUL_CAMPFIRE_IS_LIT_INFINITELY);
+        return InteractionResult.PASS;
     }
 
     private FabricConfigHelper getConfig() {

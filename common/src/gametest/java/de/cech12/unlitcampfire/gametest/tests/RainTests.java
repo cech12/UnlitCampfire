@@ -2,8 +2,6 @@ package de.cech12.unlitcampfire.gametest.tests;
 
 import de.cech12.unlitcampfire.gametest.Campfires;
 import de.cech12.unlitcampfire.gametest.Config;
-import de.cech12.unlitcampfire.gametest.KnownIssues;
-import de.cech12.unlitcampfire.gametest.Platforms;
 import de.cech12.unlitcampfire.gametest.TestUtils;
 import de.cech12.unlitcampfire.gametest.UnlitCampfireGameTests;
 import net.minecraft.core.BlockPos;
@@ -121,8 +119,6 @@ public final class RainTests {
         helper.succeed();
     }
 
-    private static final String KI_PARTICLES = "KI-3: the rain particle factor does not affect crackling and lava particles";
-
     /** The option multiplies the random effects (smoke, sounds) in the rain. The effects themselves only exist on the client. */
     public static void particleFactor(GameTestHelper helper) {
         for (Campfires kind : Campfires.values()) {
@@ -130,10 +126,9 @@ public final class RainTests {
             int normal = randomCalls(helper);
             helper.assertTrue(normal > 0, "test setup broken: no random effects");
             inRain(helper, () -> {
-                KnownIssues.check(helper, KI_PARTICLES, Platforms.ALL, () ->
-                        TestUtils.assertEquals(helper, randomCalls(helper), 2 * normal, "random effects in the rain of " + kind));
-                KnownIssues.check(helper, KI_PARTICLES, Platforms.ALL, () -> Config.with(Map.of(kind.option("X_RAIN_PARTICLE_FACTOR"), 5, kind.other().option("X_RAIN_PARTICLE_FACTOR"), 3), () ->
-                        TestUtils.assertEquals(helper, randomCalls(helper), 5 * normal, "random effects in the rain of " + kind + " with factor 5")));
+                TestUtils.assertEquals(helper, randomCalls(helper), 2 * normal, "random effects in the rain of " + kind);
+                Config.with(Map.of(kind.option("X_RAIN_PARTICLE_FACTOR"), 5, kind.other().option("X_RAIN_PARTICLE_FACTOR"), 3), () ->
+                        TestUtils.assertEquals(helper, randomCalls(helper), 5 * normal, "random effects in the rain of " + kind + " with factor 5"));
             });
         }
         helper.succeed();

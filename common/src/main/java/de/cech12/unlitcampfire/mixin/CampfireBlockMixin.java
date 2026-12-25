@@ -34,6 +34,8 @@ import net.minecraft.world.level.storage.loot.providers.number.ints.ResolvableIn
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
+import org.spongepowered.asm.mixin.Implements;
+import org.spongepowered.asm.mixin.Interface;
 import org.spongepowered.asm.mixin.Intrinsic;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -45,6 +47,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.Optional;
 
 @Mixin(CampfireBlock.class)
+@Implements(@Interface(iface = ICampfireBlockMixin.class, prefix = "id$")) //needed for id$animateTick
 public abstract class CampfireBlockMixin extends BaseEntityBlock implements ICampfireBlockMixin {
 
     protected CampfireBlockMixin(Properties builder) {
@@ -69,6 +72,13 @@ public abstract class CampfireBlockMixin extends BaseEntityBlock implements ICam
     @Override
     public boolean unlitCampfire$burnsInfinite(BlockState state) {
         return !state.hasProperty(ICampfireBlockMixin.INFINITE) || state.getValue(ICampfireBlockMixin.INFINITE) || unlitCampfire$getMaxLitTime(state) < 1;
+    }
+
+    @Override
+    public void unlitCampfire$setGeneratedLitInfinitely(boolean litInfinitely) {
+        this.registerDefaultState(this.defaultBlockState()
+                .setValue(CampfireBlock.LIT, litInfinitely)
+                .setValue(ICampfireBlockMixin.INFINITE, litInfinitely));
     }
 
     @Unique
