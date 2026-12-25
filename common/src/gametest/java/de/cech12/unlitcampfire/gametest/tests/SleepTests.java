@@ -4,8 +4,6 @@ import de.cech12.unlitcampfire.CommonLoader;
 import de.cech12.unlitcampfire.gametest.Campfires;
 import de.cech12.unlitcampfire.gametest.Config;
 import de.cech12.unlitcampfire.gametest.GameTestPlatform;
-import de.cech12.unlitcampfire.gametest.KnownIssues;
-import de.cech12.unlitcampfire.gametest.Platforms;
 import de.cech12.unlitcampfire.gametest.Night;
 import de.cech12.unlitcampfire.gametest.TestUtils;
 import de.cech12.unlitcampfire.gametest.UnlitCampfireGameTests;
@@ -35,7 +33,7 @@ public final class SleepTests {
         tests.add("sleep/campfire_that_was_not_saved", SleepTests::campfireThatWasNotSaved);
     }
 
-    /** The mod only knows campfires that were saved at least once, see {@link #campfireThatWasNotSaved}. */
+    /** A campfire that was already saved, see {@link #campfireThatWasNotSaved} for a new one. */
     private static CampfireBlockEntity saved(GameTestHelper helper, CampfireBlockEntity campfire) {
         campfire.saveWithoutMetadata(helper.getLevel().registryAccess());
         return campfire;
@@ -48,7 +46,7 @@ public final class SleepTests {
         ServerLevel level = helper.getLevel();
         CampfireBlockEntity campfire = saved(helper, Campfires.CAMPFIRE.placeLit(helper));
         BlockPos bed = new BlockPos(0, 1, 0);
-        helper.setBlock(bed.south(), Blocks.BED.red().defaultBlockState().setValue(BedBlock.FACING, Direction.SOUTH).setValue(BedBlock.PART, BedPart.HEAD));
+        helper.setBlock(bed.south(), Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.SOUTH).setValue(BedBlock.PART, BedPart.HEAD));
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         Map<String, Object> previous = GameTestPlatform.INSTANCE.getConfig();
         try {
@@ -119,8 +117,8 @@ public final class SleepTests {
         CampfireBlockEntity campfire = Campfires.CAMPFIRE.placeLit(helper);
         Campfires.tick(helper, 10);
         Config.with("CAMPFIRE_AFFECTED_BY_SLEEP_TIME", true, () -> CommonLoader.updateCampfiresAfterSleep(helper.getLevel(), 700));
-        KnownIssues.run(helper, "KI-2: campfires that were not saved yet are not affected by sleeping", Platforms.ALL, () ->
-                TestUtils.assertEquals(helper, Campfires.litTime(campfire), 710L, "lit time after sleeping 700 ticks"));
+        TestUtils.assertEquals(helper, Campfires.litTime(campfire), 710L, "lit time after sleeping 700 ticks");
+        helper.succeed();
     }
 
 }
