@@ -28,6 +28,6 @@ public abstract class MixinServerLevel extends Level {
         long l = dayTime + 24000L;
         long newTime = l - l % 24000L;
         int sleepTime = (int) ((newTime >= dayTime) ? (newTime - dayTime) : (24000L - dayTime + newTime));
-        CommonLoader.updateCampfiresAfterSleep(sleepTime);
+        CommonLoader.updateCampfiresAfterSleep(this, sleepTime);
     }
 }

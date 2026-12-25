@@ -29,7 +29,7 @@ available, the server start test fails and a release on a tag is not published u
 
 ## Running the tests locally
 
-GameTests (Java 25 toolchain is provisioned by Gradle):
+GameTests (Java 21 toolchain is provisioned by Gradle):
 
 ```bash
 ./gradlew runGameTestServer              # all loaders
@@ -135,7 +135,7 @@ are affected by a known issue (see below).
 | The time starts again after lighting and is saved | `burning/time_starts_again_after_lighting`, `burning/lit_time_is_saved` |
 | Campfires can break when they are burned out | `burning/breaks_when_burned_out` |
 | Lower light before going out | `burning/runs_out_indicator`, `burning/runs_out_light` |
-| Generated campfires burn infinitely | `burning/generated_campfires` (KI-1) |
+| Generated campfires burn infinitely (can be disabled), existing campfires do not change | `burning/generated_campfires`, `burning/generated_campfires_can_be_finite`, `burning/default_state_is_stable` |
 | Vanilla cooking still works | `burning/still_cooks_food` |
 
 ### Block states
@@ -160,8 +160,8 @@ are affected by a known issue (see below).
 |---|---|
 | Campfires go out in the rain, short showers do not add up, a roof protects them | `rain/goes_out`, `rain/time_starts_again`, `rain/roof` |
 | Infinite campfires ignore the rain, vanilla behavior with lit time 0 and rain time -1 | `rain/infinite_campfires`, `rain/without_mod_behavior` |
-| Particle factor in the rain | `rain/particle_factor` (KI-3) |
-| Sleeping lets the campfires burn down | `sleep/sleeping_players`, `sleep/option`, `sleep/not_affected_campfires`, `sleep/campfire_that_was_not_saved` (KI-2) |
+| Particle factor in the rain | `rain/particle_factor` |
+| Sleeping lets the campfires burn down | `sleep/sleeping_players`, `sleep/option`, `sleep/not_affected_campfires`, `sleep/campfire_that_was_not_saved` |
 
 ### Config
 
@@ -184,23 +184,17 @@ same correction, so there the tests check the range of the config definition, no
 
 ## Known issues
 
-These bugs were found by the tests and are not fixed yet. Their tests are marked with `KnownIssues`.
-
-| Id | Loader | Bug | Cause |
-|---|---|---|---|
-| KI-1 | Fabric | Generated campfires go out, the options `GENERATED_*_IS_LIT_INFINITELY` have no effect | Only Forge and NeoForge set the default block state in their config event |
-| KI-2 | all | Campfires that were not saved since they were placed are not affected by sleeping | `CommonLoader` only learns about a campfire in `saveAdditional`. The call in the constructor of `CampfireBlockEntityMixin` is never executed, because constructors of mixin classes are not merged into the target class (and the level would still be missing there) |
-| KI-3 | all | The particle factor in the rain has no effect | `CampfireBlockMixin` has the method `id$animateTick`, but no `@Implements`/`@Interface` with the prefix `id$`. So the method keeps this name and is never called |
+None. Bugs that are found by a test and not fixed yet are listed here, and their tests are marked with `KnownIssues`.
 
 ## Code coverage
 
 Every `runGameTestServer` run measures the coverage of the mod classes with JaCoCo and prints it. The html report is in
-`<loader>/build/reports/jacoco/gametest/html/index.html`. State of 26.3-4.2.2.0:
+`<loader>/build/reports/jacoco/gametest/html/index.html`. State of 1.21.11-3.6.1.1:
 
 | Loader | Lines | Instructions | Branches |
 |---|---|---|---|
-| Fabric | 98.0% | 98.6% | 80.4% |
-| Forge | 98.2% | 98.6% | 82.1% |
+| Fabric | 98.2% | 97.5% | 80.4% |
+| Forge | 98.2% | 97.4% | 82.5% |
 | NeoForge | 94.5% | 91.8% | 71.8% |
 
 Not measured: the client and integration classes (`client`, `compat`) and the mixins, which contain most of the logic of this

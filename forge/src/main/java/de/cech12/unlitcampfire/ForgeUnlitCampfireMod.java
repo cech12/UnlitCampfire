@@ -1,6 +1,6 @@
 package de.cech12.unlitcampfire;
 
-import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraftforge.event.level.SleepFinishedTimeEvent;
 import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -16,10 +16,9 @@ public class ForgeUnlitCampfireMod {
 
     @SubscribeEvent
     public static void onSleepFinishTimeEvent(SleepFinishedTimeEvent event) {
-        LevelAccessor level = event.getLevel();
-        if (level.isClientSide()) return;
-        int sleepTime = (int) ((event.getNewTime() >= level.getGameTime()) ? (event.getNewTime() - level.getGameTime()) : (24000L - level.getGameTime() + event.getNewTime()));
-        CommonLoader.updateCampfiresAfterSleep(sleepTime);
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        int sleepTime = (int) ((event.getNewTime() >= level.getDayTime()) ? (event.getNewTime() - level.getDayTime()) : (24000L - level.getDayTime() + event.getNewTime()));
+        CommonLoader.updateCampfiresAfterSleep(level, sleepTime);
     }
 
 }

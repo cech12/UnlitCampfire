@@ -24,8 +24,6 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
-import org.jetbrains.annotations.NotNull;
-import org.spongepowered.asm.mixin.Intrinsic;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -35,6 +33,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(CampfireBlock.class)
 public abstract class CampfireBlockMixin extends BaseEntityBlock implements ICampfireBlockMixin {
+
+    @Unique
+    private boolean unlitCampfire$isRepeatingAnimation = false;
 
     protected CampfireBlockMixin(Properties builder) {
         super(builder);
@@ -152,16 +153,22 @@ public abstract class CampfireBlockMixin extends BaseEntityBlock implements ICam
         stateBuilder.add(INFINITE, RUNS_OUT);
     }
 
-    //overrides animateTick method and has access to the original method
-    @Intrinsic(displace = true)
-    public void id$animateTick(@NotNull BlockState stateIn, Level worldIn, BlockPos pos, @NotNull RandomSource rand) {
-        int particleFactor = 1;
-        if (worldIn.isRainingAt(pos.above())) {
-            particleFactor = Services.CONFIG.getRainParticleFactor(worldIn.getBlockState(pos).getBlock() == Blocks.SOUL_CAMPFIRE);
+    //repeats the whole method including the changes of other mods, only called by the client thread
+    @Inject(at = @At("HEAD"), method = "animateTick", cancellable = true)
+    protected void animateTickProxy(BlockState stateIn, Level worldIn, BlockPos pos, RandomSource rand, CallbackInfo info) {
+        if (this.unlitCampfire$isRepeatingAnimation || !worldIn.isRainingAt(pos.above())) {
+            return;
         }
-        for (int i = 0; i < particleFactor; i++) {
-            this.animateTick(stateIn, worldIn, pos, rand);
+        int particleFactor = Services.CONFIG.getRainParticleFactor(worldIn.getBlockState(pos).getBlock() == Blocks.SOUL_CAMPFIRE);
+        this.unlitCampfire$isRepeatingAnimation = true;
+        try {
+            for (int i = 0; i < particleFactor; i++) {
+                this.animateTick(stateIn, worldIn, pos, rand);
+            }
+        } finally {
+            this.unlitCampfire$isRepeatingAnimation = false;
         }
+        info.cancel();
     }
 
 }

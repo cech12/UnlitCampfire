@@ -1,7 +1,7 @@
 package de.cech12.unlitcampfire;
 
 import de.cech12.unlitcampfire.compat.TOPCompat;
-import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.server.level.ServerLevel;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
@@ -25,10 +25,9 @@ public class NeoForgeUnlitCampfireMod {
 
     @SubscribeEvent
     public static void onSleepFinishTimeEvent(SleepFinishedTimeEvent event) {
-        LevelAccessor level = event.getLevel();
-        if (level.isClientSide()) return;
-        int sleepTime = (int) ((event.getNewTime() >= level.getGameTime()) ? (event.getNewTime() - level.getGameTime()) : (24000L - level.getGameTime() + event.getNewTime()));
-        CommonLoader.updateCampfiresAfterSleep(sleepTime);
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        int sleepTime = (int) ((event.getNewTime() >= level.getDayTime()) ? (event.getNewTime() - level.getDayTime()) : (24000L - level.getDayTime() + event.getNewTime()));
+        CommonLoader.updateCampfiresAfterSleep(level, sleepTime);
     }
 
 }
