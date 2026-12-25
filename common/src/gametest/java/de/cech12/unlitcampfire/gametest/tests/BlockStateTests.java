@@ -35,6 +35,7 @@ public final class BlockStateTests {
             for (BlockState state : block.getStateDefinition().getPossibleStates()) {
                 if (!isAdditionalState(state)) {
                     helper.assertValueEqual(Block.BLOCK_STATE_REGISTRY.getId(state), nextId, "id of " + state);
+                    helper.assertTrue(Block.BLOCK_STATE_REGISTRY.byId(nextId) == state, "id " + nextId + " is not " + state);
                     nextId++;
                 }
             }
