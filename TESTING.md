@@ -189,7 +189,7 @@ These bugs were found by the tests and are not fixed yet. Their tests are marked
 | Id | Loader | Bug | Cause |
 |---|---|---|---|
 | KI-1 | Fabric | Generated campfires go out, the options `GENERATED_*_IS_LIT_INFINITELY` have no effect | Only Forge and NeoForge set the default block state in their config event |
-| KI-2 | all | Campfires that were not saved since they were placed are not affected by sleeping | `CommonLoader` learns about a campfire in its constructor (the level is still missing there) and in `saveAdditional` |
+| KI-2 | all | Campfires that were not saved since they were placed are not affected by sleeping | `CommonLoader` only learns about a campfire in `saveAdditional`. The call in the constructor of `CampfireBlockEntityMixin` is never executed, because constructors of mixin classes are not merged into the target class (and the level would still be missing there) |
 | KI-3 | all | The particle factor in the rain has no effect | `CampfireBlockMixin` has the method `id$animateTick`, but no `@Implements`/`@Interface` with the prefix `id$`. So the method keeps this name and is never called |
 
 ## Code coverage
@@ -199,9 +199,9 @@ Every `runGameTestServer` run measures the coverage of the mod classes with JaCo
 
 | Loader | Lines | Instructions | Branches |
 |---|---|---|---|
-| Fabric | 97.9% | 98.4% | 81.8% |
-| Forge | 98.2% | 98.5% | 83.3% |
-| NeoForge | 94.4% | 91.4% | 71.4% |
+| Fabric | 98.0% | 98.6% | 80.4% |
+| Forge | 98.2% | 98.6% | 82.1% |
+| NeoForge | 94.5% | 91.8% | 71.8% |
 
 Not measured: the client and integration classes (`client`, `compat`) and the mixins, which contain most of the logic of this
 mod. The features above are tested completely nevertheless, but the numbers only show the classes around it. The rest are
