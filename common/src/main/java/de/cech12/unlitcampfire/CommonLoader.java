@@ -7,15 +7,16 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-import java.util.HashSet;
+import java.util.Collections;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 /**
  * A static class for all loaders which initializes everything which is used by all loaders.
  */
 public class CommonLoader {
 
-    private static final Set<BlockEntity> CAMPFIRES = new HashSet<>();
+    private static final Set<BlockEntity> CAMPFIRES = Collections.newSetFromMap(new WeakHashMap<>());
 
     /**
      * Initialize method that should be called by every loader mod in the constructor.

@@ -33,7 +33,7 @@ public final class SleepTests {
         tests.add("sleep/campfire_that_was_not_saved", SleepTests::campfireThatWasNotSaved);
     }
 
-    /** The mod only knows campfires that were saved at least once, see {@link #campfireThatWasNotSaved}. */
+    /** A campfire that was already saved, see {@link #campfireThatWasNotSaved} for a new one. */
     private static CampfireBlockEntity saved(GameTestHelper helper, CampfireBlockEntity campfire) {
         campfire.saveWithoutMetadata(helper.getLevel().registryAccess());
         return campfire;

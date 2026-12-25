@@ -135,7 +135,7 @@ are affected by a known issue (see below).
 | The time starts again after lighting and is saved | `burning/time_starts_again_after_lighting`, `burning/lit_time_is_saved` |
 | Campfires can break when they are burned out | `burning/breaks_when_burned_out` |
 | Lower light before going out | `burning/runs_out_indicator`, `burning/runs_out_light` |
-| Generated campfires burn infinitely | `burning/generated_campfires` |
+| Generated campfires burn infinitely (can be disabled), existing campfires do not change | `burning/generated_campfires`, `burning/generated_campfires_can_be_finite`, `burning/default_state_is_stable` |
 | Vanilla cooking still works | `burning/still_cooks_food` |
 
 ### Block states

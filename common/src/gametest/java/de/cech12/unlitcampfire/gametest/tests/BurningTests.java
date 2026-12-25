@@ -2,16 +2,18 @@ package de.cech12.unlitcampfire.gametest.tests;
 
 import de.cech12.unlitcampfire.gametest.Campfires;
 import de.cech12.unlitcampfire.gametest.Config;
+import de.cech12.unlitcampfire.gametest.Platforms;
 import de.cech12.unlitcampfire.gametest.TestUtils;
 import de.cech12.unlitcampfire.gametest.UnlitCampfireGameTests;
 import de.cech12.unlitcampfire.mixinaccess.ICampfireBlockMixin;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
@@ -24,8 +26,11 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.entity.CampfireBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.storage.TagValueInput;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -49,6 +54,8 @@ public final class BurningTests {
         tests.add("burning/runs_out_light", BurningTests::runsOutLight);
         tests.add("burning/infinite", BurningTests::infinite);
         tests.add("burning/generated_campfires", BurningTests::generatedCampfires);
+        tests.add("burning/generated_campfires_can_be_finite", BurningTests::generatedCampfiresCanBeFinite);
+        tests.add("burning/default_state_is_stable", BurningTests::defaultStateIsStable);
         tests.add("burning/lit_time_is_saved", BurningTests::litTimeIsSaved);
         tests.add("burning/still_cooks_food", BurningTests::stillCooksFood);
     }
@@ -210,28 +217,80 @@ public final class BurningTests {
         helper.succeed();
     }
 
+    /** Loads a structure file with one campfire that has the given properties. */
+    private static BlockState generatedCampfire(GameTestHelper helper, Campfires kind, Map<String, String> properties) {
+        CompoundTag state = new CompoundTag();
+        // names of the tags in structure files of this Minecraft version
+        CompoundTag current = NbtUtils.writeBlockState(kind.block().defaultBlockState());
+        for (String key : current.keySet()) {
+            if (!(current.get(key) instanceof CompoundTag)) {
+                state.putString(key, BuiltInRegistries.BLOCK.getKey(kind.block()).toString());
+            } else if (!properties.isEmpty()) {
+                CompoundTag saved = new CompoundTag();
+                properties.forEach(saved::putString);
+                state.put(key, saved);
+            }
+        }
+        ListTag origin = new ListTag();
+        ListTag size = new ListTag();
+        for (int i = 0; i < 3; i++) {
+            origin.add(IntTag.valueOf(0));
+            size.add(IntTag.valueOf(1));
+        }
+        CompoundTag block = new CompoundTag();
+        block.put("pos", origin);
+        block.putInt("state", 0);
+        ListTag blocks = new ListTag();
+        blocks.add(block);
+        ListTag palette = new ListTag();
+        palette.add(state);
+        CompoundTag structure = new CompoundTag();
+        structure.put("size", size);
+        structure.put("blocks", blocks);
+        structure.put("palette", palette);
+        StructureTemplate template = new StructureTemplate();
+        template.load(helper.getLevel().holderLookup(Registries.BLOCK), structure);
+        List<StructureTemplate.StructureBlockInfo> loaded = template.filterBlocks(BlockPos.ZERO, new StructurePlaceSettings(), kind.block());
+        TestUtils.assertEquals(helper, loaded.size(), 1, "campfires in the structure");
+        return loaded.getFirst().state();
+    }
+
     /**
      * Campfires of generated structures (e.g. villages) burn infinitely by default. The structure files know the vanilla
-     * properties, but not the property "infinite", so its default value is used.
+     * properties, but not the property "infinite".
      */
     public static void generatedCampfires(GameTestHelper helper) {
-        HolderLookup<Block> blocks = helper.getLevel().holderLookup(Registries.BLOCK);
         for (Campfires kind : Campfires.values()) {
-            CompoundTag properties = new CompoundTag();
-            Map.of("lit", "true", "facing", "north", "signal_fire", "false", "waterlogged", "false").forEach(properties::putString);
-            CompoundTag saved = new CompoundTag();
-            // format of the block states in structure files
-            CompoundTag current = NbtUtils.writeBlockState(kind.block().defaultBlockState());
-            for (String key : current.keySet()) {
-                if (current.get(key) instanceof CompoundTag) {
-                    saved.put(key, properties);
-                } else {
-                    saved.putString(key, BuiltInRegistries.BLOCK.getKey(kind.block()).toString());
-                }
+            Map<String, String> vanilla = Map.of("lit", "true", "facing", "west", "signal_fire", "false", "waterlogged", "false");
+            BlockState infinite = kind.state(true, true).setValue(CampfireBlock.FACING, Direction.WEST);
+            TestUtils.assertEquals(helper, generatedCampfire(helper, kind, vanilla), infinite, "campfire of a vanilla structure");
+            TestUtils.assertEquals(helper, generatedCampfire(helper, kind, Map.of()), kind.state(true, true), "campfire of a structure without properties");
+            // structures that were saved with this mod keep their state
+            Map<String, String> saved = Map.of("lit", "true", "facing", "west", "signal_fire", "false", "waterlogged", "false", "infinite", "false", "runs_out", "false");
+            TestUtils.assertEquals(helper, generatedCampfire(helper, kind, saved), infinite.setValue(ICampfireBlockMixin.INFINITE, false), "campfire of a saved structure");
+        }
+        helper.succeed();
+    }
+
+    /** Forge and NeoForge use the option only when the config file is loaded, which is not possible in a test. */
+    public static void generatedCampfiresCanBeFinite(GameTestHelper helper) {
+        if (Platforms.current().equals(Platforms.FABRIC)) {
+            for (Campfires kind : Campfires.values()) {
+                Config.with(kind.option("GENERATED_X_IS_LIT_INFINITELY"), false, () ->
+                        TestUtils.assertEquals(helper, generatedCampfire(helper, kind, Map.of("lit", "true")), kind.state(true, false), "campfire with the option disabled"));
             }
-            BlockState loaded = NbtUtils.readBlockState(blocks, saved);
-            helper.assertTrue(loaded.is(kind.block()) && loaded.getValue(CampfireBlock.LIT) && !loaded.getValue(ICampfireBlockMixin.RUNS_OUT), "test setup broken: loaded " + loaded);
-            helper.assertTrue(loaded.getValue(ICampfireBlockMixin.INFINITE), "generated " + loaded);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Minecraft can save the default state without properties, so it must never change. Otherwise, the campfires of
+     * existing worlds change (unlit on Fabric, lit infinitely on the other loaders).
+     */
+    public static void defaultStateIsStable(GameTestHelper helper) {
+        boolean lit = !Platforms.current().equals(Platforms.FABRIC);
+        for (Campfires kind : Campfires.values()) {
+            TestUtils.assertEquals(helper, kind.block().defaultBlockState(), kind.state(lit, lit), "default state");
         }
         helper.succeed();
     }
