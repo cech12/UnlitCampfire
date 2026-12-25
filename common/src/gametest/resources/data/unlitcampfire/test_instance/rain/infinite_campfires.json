@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "function": "unlitcampfire:rain/infinite_campfires",
+  "environment": "unlitcampfire:default",
+  "structure": "unlitcampfire:platform",
+  "max_ticks": 100,
+  "sky_access": true
+}
