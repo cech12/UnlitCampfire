@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:all_of",
+  "definitions": [
+    {
+      "type": "unlitcampfire:config"
+    },
+    {
+      "type": "minecraft:clock_time",
+      "clock": "minecraft:overworld",
+      "time": 18000
+    }
+  ]
+}
