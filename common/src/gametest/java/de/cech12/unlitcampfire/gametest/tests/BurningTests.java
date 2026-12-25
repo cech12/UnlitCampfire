@@ -2,8 +2,6 @@ package de.cech12.unlitcampfire.gametest.tests;
 
 import de.cech12.unlitcampfire.gametest.Campfires;
 import de.cech12.unlitcampfire.gametest.Config;
-import de.cech12.unlitcampfire.gametest.KnownIssues;
-import de.cech12.unlitcampfire.gametest.Platforms;
 import de.cech12.unlitcampfire.gametest.TestUtils;
 import de.cech12.unlitcampfire.gametest.UnlitCampfireGameTests;
 import de.cech12.unlitcampfire.mixinaccess.ICampfireBlockMixin;
@@ -29,7 +27,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.TagValueInput;
 
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Placing, lighting and burning out.
@@ -234,8 +231,7 @@ public final class BurningTests {
             }
             BlockState loaded = NbtUtils.readBlockState(blocks, saved);
             helper.assertTrue(loaded.is(kind.block()) && loaded.getValue(CampfireBlock.LIT) && !loaded.getValue(ICampfireBlockMixin.RUNS_OUT), "test setup broken: loaded " + loaded);
-            KnownIssues.check(helper, "KI-1: generated campfires do not burn infinitely", Set.of(Platforms.FABRIC), () ->
-                    helper.assertTrue(loaded.getValue(ICampfireBlockMixin.INFINITE), "generated " + loaded));
+            helper.assertTrue(loaded.getValue(ICampfireBlockMixin.INFINITE), "generated " + loaded);
         }
         helper.succeed();
     }
