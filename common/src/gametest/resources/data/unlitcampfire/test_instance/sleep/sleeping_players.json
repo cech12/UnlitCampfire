@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "unlitcampfire:sleep/sleeping_players",
+  "environment": "unlitcampfire:sleep",
+  "structure": "unlitcampfire:platform",
+  "max_ticks": 100
+}

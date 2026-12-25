@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "unlitcampfire:burning/goes_out_in_the_world",
+  "environment": "unlitcampfire:world",
+  "structure": "unlitcampfire:platform",
+  "max_ticks": 100
+}
