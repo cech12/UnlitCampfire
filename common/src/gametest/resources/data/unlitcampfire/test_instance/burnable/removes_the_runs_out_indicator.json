@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "unlitcampfire:burnable/removes_the_runs_out_indicator",
+  "environment": "unlitcampfire:default",
+  "structure": "unlitcampfire:platform",
+  "max_ticks": 100
+}

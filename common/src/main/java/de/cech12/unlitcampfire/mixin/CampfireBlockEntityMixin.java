@@ -42,7 +42,6 @@ public abstract class CampfireBlockEntityMixin extends BlockEntity implements IC
 
     public CampfireBlockEntityMixin(BlockPos pos, BlockState state) {
         super(BlockEntityType.CAMPFIRE, pos, state);
-        CommonLoader.addCampfire(this);
     }
 
     @Override
@@ -143,6 +142,7 @@ public abstract class CampfireBlockEntityMixin extends BlockEntity implements IC
         CampfireBlockEntityMixin mixinEntity = (CampfireBlockEntityMixin) (BlockEntity) blockEntity;
         if (level != null && mixinEntity != null && state.getValue(CampfireBlock.LIT)) {
             if (!mixinEntity.unlitCampfire$burnsInfinite()) {
+                CommonLoader.addCampfire(mixinEntity); //remember burning campfires that were not saved yet
                 mixinEntity.unlitCampfire$litTime++;
                 if (mixinEntity.unlitCampfire$litTime >= mixinEntity.unlitCampfire$getMaxLitTime()) {
                     if (Services.CONFIG.isBreakingWhenUnlitByTime(mixinEntity.unlitCampfire$isSoulCampfire())) {
