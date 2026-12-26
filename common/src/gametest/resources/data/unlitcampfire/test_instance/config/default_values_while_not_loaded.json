@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "unlitcampfire:config/default_values_while_not_loaded",
+  "environment": "unlitcampfire:default",
+  "structure": "unlitcampfire:platform",
+  "max_ticks": 100
+}

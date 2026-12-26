@@ -1,0 +1,30 @@
+package de.cech12.unlitcampfire.gametest;
+
+import net.minecraft.gametest.framework.GameTestHelper;
+
+/**
+ * Midnight for tests that need darkness.
+ */
+public final class Night {
+
+    private static final long MIDNIGHT = 18000;
+
+    private Night() {}
+
+    /**
+     * Runs a test at midnight. The time of the test environment is not enough: the game test server ticks as fast as
+     * possible, so on a slow machine the night can be over before the test area is loaded. The environment only makes
+     * sure that no other test runs at the same time. Minecraft 1.21.11 does not restore the old time afterward, so all
+     * other test environments set the time to noon.
+     */
+    public static void run(GameTestHelper helper, Runnable test) {
+        helper.startSequence()
+                .thenExecute(() -> helper.getLevel().setDayTime(MIDNIGHT))
+                // the brightness of the sky is updated in the next tick
+                .thenExecuteAfter(2, () -> {
+                    helper.assertTrue(helper.getLevel().isDarkOutside(), "test setup broken: it is not dark");
+                    test.run();
+                });
+    }
+
+}

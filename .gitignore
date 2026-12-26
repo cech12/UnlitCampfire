@@ -22,3 +22,5 @@ build
 eclipse
 run
 runs
+# server start test (scripts/server-starttest.sh)
+.server-starttest

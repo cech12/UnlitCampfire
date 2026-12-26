@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:all_of",
+  "definitions": [
+    {
+      "type": "unlitcampfire:config"
+    },
+    {
+      "type": "minecraft:weather",
+      "weather": "clear"
+    },
+    {
+      "type": "minecraft:time_of_day",
+      "time": 6000
+    }
+  ]
+}
