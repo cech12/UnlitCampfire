@@ -3,7 +3,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/) and this project adheres to [this versioning scheme](https://gist.github.com/cech12/69319028e88c50349a6b044000a6607b).
 
-## [Unreleased]
+## [26.3-4.2.2.2] - 2026-12-26
 ### Fixed
 - the options for generated campfires (`GENERATED_CAMPFIRE_IS_LIT_INFINITELY`, `GENERATED_SOUL_CAMPFIRE_IS_LIT_INFINITELY`) had no effect, so campfires of new structures went out (Fabric/Quilt) #95
 - campfires that were not saved since they were placed were not affected by sleeping #96
