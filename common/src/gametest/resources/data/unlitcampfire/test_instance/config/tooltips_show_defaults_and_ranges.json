@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "unlitcampfire:config/tooltips_show_defaults_and_ranges",
+  "environment": "unlitcampfire:default",
+  "structure": "unlitcampfire:platform",
+  "max_ticks": 100
+}
