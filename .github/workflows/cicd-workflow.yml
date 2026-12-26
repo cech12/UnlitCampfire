@@ -16,7 +16,7 @@ jobs:
   build:
     # build and game tests in one job: the game tests reuse the Minecraft setup and classes of the build
     name: Build
-    uses: cech12/MinecraftModActions/.github/workflows/build.yml@main
+    uses: cech12/MinecraftModActions/.github/workflows/build.yml@claude-test-maven-central-mirror
     with:
       java-version: 25
       gametest: true
