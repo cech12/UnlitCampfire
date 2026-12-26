@@ -140,9 +140,15 @@ public class ForgeConfigHelper implements IConfigHelper {
         SERVER_CONFIG = builder.build();
     }
 
+    /**
+     * Has to be called in the constructor of the mod, because the context is only available there.
+     */
+    public static void registerConfig(ModLoadingContext context) {
+        context.registerConfig(ModConfig.Type.SERVER, SERVER_CONFIG);
+    }
+
     @Override
     public void init() {
-        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, SERVER_CONFIG);
         Path path = FMLPaths.GAMEDIR.get().resolve(FMLConfig.defaultConfigPath()).resolve(Constants.MOD_ID + "-server.toml");
         final CommentedFileConfig configData = CommentedFileConfig.builder(path).sync().autosave().writingMode(WritingMode.REPLACE).build();
         configData.load();

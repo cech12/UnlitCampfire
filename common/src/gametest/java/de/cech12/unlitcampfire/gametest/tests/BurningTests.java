@@ -248,8 +248,7 @@ public final class BurningTests {
         structure.put("size", size);
         structure.put("blocks", blocks);
         structure.put("palette", palette);
-        StructureTemplate template = new StructureTemplate();
-        template.load(helper.getLevel().holderLookup(Registries.BLOCK), structure);
+        StructureTemplate template = StructureTemplate.load(helper.getLevel().holderLookup(Registries.BLOCK), structure);
         List<StructureTemplate.StructureBlockInfo> loaded = template.filterBlocks(BlockPos.ZERO, new StructurePlaceSettings(), kind.block());
         TestUtils.assertEquals(helper, loaded.size(), 1, "campfires in the structure");
         return loaded.getFirst().state();
