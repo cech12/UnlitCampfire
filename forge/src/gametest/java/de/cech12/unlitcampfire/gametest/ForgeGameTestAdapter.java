@@ -2,18 +2,25 @@ package de.cech12.unlitcampfire.gametest;
 
 import com.electronwill.nightconfig.core.CommentedConfig;
 import de.cech12.unlitcampfire.platform.ForgeConfigHelper;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraftforge.common.ForgeConfigSpec;
+import net.minecraftforge.event.level.SleepFinishedTimeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.registries.RegisterEvent;
 
 import java.lang.reflect.Field;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Thin Forge adapter for the common game tests. Only part of the gametest source set, which is loaded as separate
@@ -126,6 +133,25 @@ public final class ForgeGameTestAdapter implements IGameTestPlatform {
     @Override
     public boolean canEnchant(ItemStack stack, Holder<Enchantment> enchantment) {
         return enchantment.value().canEnchant(stack);
+    }
+
+    @Override
+    public boolean postSleepFinished(ServerLevel level, SleepAdjustment adjustment, long ticks) {
+        if (adjustment != SleepAdjustment.ABSOLUTE) {
+            return false;
+        }
+        SleepFinishedTimeEvent.BUS.post(new SleepFinishedTimeEvent(level, ticks, ticks));
+        return true;
+    }
+
+    @Override
+    public Optional<CompoundTag> jadeServerData(ServerLevel level, BlockPos pos) {
+        return Optional.empty();
+    }
+
+    @Override
+    public Optional<List<Component>> theOneProbeTexts(ServerLevel level, BlockPos pos) {
+        return Optional.empty();
     }
 
 }
