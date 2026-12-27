@@ -1,10 +1,16 @@
 package de.cech12.unlitcampfire.gametest;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Loader specific operations that the game tests need, but that cannot be done with vanilla code alone.
@@ -51,5 +57,45 @@ public interface IGameTestPlatform {
      * @return true if the item supports the enchantment
      */
     boolean canEnchant(ItemStack stack, Holder<Enchantment> enchantment);
+
+    /** Ways to change the wake-up time in the event of the loader. */
+    enum SleepAdjustment {
+        /** absolute time */
+        ABSOLUTE,
+        /** number of ticks */
+        RELATIVE,
+        /** the normal wake-up time of vanilla */
+        WAKE_UP_MARKER,
+        /** a time marker that does not exist */
+        UNKNOWN_MARKER
+    }
+
+    /**
+     * Posts the event of the loader that is fired when all players slept. The time itself is not changed.
+     *
+     * @param level level of the sleeping players
+     * @param adjustment kind of the wake-up time
+     * @param ticks absolute time or number of ticks, ignored for markers
+     * @return false if the loader does not have this kind of wake-up time, then no event is posted
+     */
+    boolean postSleepFinished(ServerLevel level, SleepAdjustment adjustment, long ticks);
+
+    /**
+     * Reads the data that the server sends to Jade for a block.
+     *
+     * @param level level of the block
+     * @param pos absolute position of the block
+     * @return data, empty if the mod does not support Jade on this loader
+     */
+    Optional<CompoundTag> jadeServerData(ServerLevel level, BlockPos pos);
+
+    /**
+     * Reads the texts that The One Probe shows for a block.
+     *
+     * @param level level of the block
+     * @param pos absolute position of the block
+     * @return texts of the mod, empty if the mod does not support The One Probe on this loader
+     */
+    Optional<List<Component>> theOneProbeTexts(ServerLevel level, BlockPos pos);
 
 }
