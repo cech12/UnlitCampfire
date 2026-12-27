@@ -226,4 +226,23 @@ public final class Resources {
         helper.assertTrue(checked > 0, "no language translates the tooltip of " + option);
     }
 
+    /**
+     * Asserts that a config option has a name and a tooltip without gaps in the config screen (Cloth Config, Fabric).
+     *
+     * @param option option name, nested options separated by a dot
+     * @return number of tooltip lines
+     */
+    public static int configTooltipLines(GameTestHelper helper, String option) {
+        String key = "text.autoconfig." + Constants.MOD_ID + ".option." + option;
+        JsonObject english = language(helper, "en_us");
+        helper.assertTrue(english.has(key) && !english.get(key).getAsString().isBlank(), "missing name " + key);
+        int lines = 0;
+        while (english.has(key + ".@Tooltip[" + lines + "]")) {
+            lines++;
+        }
+        long all = english.keySet().stream().filter(other -> other.startsWith(key + ".@Tooltip[")).count();
+        helper.assertTrue(lines == all, "the tooltip of " + option + " has gaps: line " + lines + " is missing");
+        return lines;
+    }
+
 }

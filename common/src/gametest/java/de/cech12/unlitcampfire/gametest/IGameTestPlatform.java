@@ -104,4 +104,14 @@ public interface IGameTestPlatform {
      */
     void fireConfigReload();
 
+    /**
+     * Reads how many tooltip lines the config screen shows for the options and categories.
+     *
+     * @return number of lines, keyed by the name of the category or "category.option", empty on loaders without own
+     *         texts in the config screen (Forge, NeoForge)
+     */
+    default Map<String, Integer> configTooltipLines() {
+        return Map.of();
+    }
+
 }
