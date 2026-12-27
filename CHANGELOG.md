@@ -3,6 +3,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/) and this project adheres to [this versioning scheme](https://gist.github.com/cech12/69319028e88c50349a6b044000a6607b).
 
+## [Unreleased]
+### Fixed
+- campfires that were made infinite while they ran out kept their lower light forever #108
+- using a stack of burnables that leave a container (possible with other mods or data packs) deleted the whole stack #109
+- generated campfires went out in singleplayer worlds, the options for generated campfires had no effect there (Forge) #111
+
 ## [26.2-4.1.1.2] - 2026-12-26
 ### Fixed
 - the options for generated campfires (`GENERATED_CAMPFIRE_IS_LIT_INFINITELY`, `GENERATED_SOUL_CAMPFIRE_IS_LIT_INFINITELY`) had no effect, so campfires of new structures went out (Fabric/Quilt) #95
