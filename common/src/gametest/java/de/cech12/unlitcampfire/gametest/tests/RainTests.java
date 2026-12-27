@@ -12,9 +12,13 @@ import net.minecraft.server.commands.FillBiomeCommand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.CampfireBlockEntity;
+import net.minecraft.world.level.levelgen.LegacyRandomSource;
 
+import java.lang.reflect.Field;
 import java.util.Map;
 
 /**
@@ -33,6 +37,8 @@ public final class RainTests {
         tests.add("rain/without_mod_behavior", RainTests::burnsForeverInRain);
         tests.add("rain/roof", RainTests::roof);
         tests.add("rain/particle_factor", RainTests::particleFactor);
+        tests.add("rain/smoke_factor", RainTests::smokeFactor);
+        tests.add("rain/goes_out_in_the_world", RainTests::goesOutInTheWorld);
         tests.add("rain/time_starts_again_after_lighting", RainTests::timeStartsAgainAfterLighting);
         tests.add("rain/lit_time_zero_goes_out", RainTests::litTimeZeroGoesOut);
         tests.add("rain/burned_out_in_the_same_tick", RainTests::burnedOutInTheSameTick);
@@ -202,6 +208,79 @@ public final class RainTests {
             }
         });
         helper.succeed();
+    }
+
+    /** The option also multiplies the smoke above the campfire. */
+    public static void smokeFactor(GameTestHelper helper) {
+        for (Campfires kind : Campfires.values()) {
+            CampfireBlockEntity campfire = kind.placeLit(helper);
+            TestUtils.assertEquals(helper, additionalSmoke(helper, campfire), 0, "additional smoke of " + kind + " without rain");
+            inRain(helper, () -> {
+                TestUtils.assertEquals(helper, additionalSmoke(helper, campfire), 1, "additional smoke of " + kind + " with factor 2");
+                for (int factor : new int[]{1, 5}) {
+                    Config.with(Map.of(kind.option("X_RAIN_PARTICLE_FACTOR"), factor, kind.other().option("X_RAIN_PARTICLE_FACTOR"), 3), () ->
+                            TestUtils.assertEquals(helper, additionalSmoke(helper, campfire), factor - 1, "additional smoke of " + kind + " with factor " + factor));
+                }
+            });
+        }
+        helper.succeed();
+    }
+
+    /** @return smoke particles that the mod adds to the random smoke of vanilla (which is switched off) in one client tick */
+    private static int additionalSmoke(GameTestHelper helper, CampfireBlockEntity campfire) {
+        int[] calls = new int[1];
+        var random = new LegacyRandomSource(0) {
+            @Override
+            public boolean nextBoolean() {
+                calls[0]++;
+                return true;
+            }
+
+            @Override
+            public float nextFloat() {
+                return 0.99F; // no smoke of vanilla
+            }
+        };
+        // the server has no client level, so it pretends to be one during this call
+        withLevelField(helper.getLevel(), "random", random, () -> withLevelField(helper.getLevel(), "isClientSide", true, () ->
+                CampfireBlockEntity.particleTick(helper.getLevel(), campfire.getBlockPos(), campfire.getBlockState(), campfire)));
+        return calls[0] / 2; // every particle needs two random booleans
+    }
+
+    private static void withLevelField(Level level, String name, Object value, Runnable code) {
+        try {
+            Field field = Level.class.getDeclaredField(name);
+            field.setAccessible(true);
+            Object previous = field.get(level);
+            field.set(level, value);
+            try {
+                code.run();
+            } finally {
+                field.set(level, previous);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot change the field " + name + " of the level", e);
+        }
+    }
+
+    /** The placed blocks are really ticked by the game in real rain (environment "rain"), one of them below a roof. */
+    public static void goesOutInTheWorld(GameTestHelper helper) {
+        BlockPos roofed = POS.north(2);
+        var plains = helper.getLevel().registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(Biomes.PLAINS);
+        FillBiomeCommand.fill(helper.getLevel(), helper.absolutePos(new BlockPos(-8, 0, -8)), helper.absolutePos(new BlockPos(12, 8, 12)), plains);
+        helper.setBlock(roofed.above(2), Blocks.GLASS);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(helper.getLevel().isRainingAt(helper.absolutePos(POS.above())), "test setup broken: it does not rain"))
+                .thenExecute(() -> {
+                    Campfires.CAMPFIRE.placeLit(helper);
+                    helper.setBlock(roofed, Campfires.CAMPFIRE.state(true, false));
+                })
+                .thenExecuteAfter(140, () -> helper.assertTrue(Campfires.isLit(helper), "the campfire went out too early"))
+                .thenExecuteAfter(40, () -> {
+                    helper.assertFalse(Campfires.isLit(helper), "the campfire still burns");
+                    TestUtils.assertEquals(helper, helper.getBlockState(roofed), Campfires.CAMPFIRE.state(true, false), "campfire below a roof");
+                })
+                .thenSucceed();
     }
 
 }

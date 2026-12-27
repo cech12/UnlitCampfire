@@ -144,4 +144,9 @@ public final class FabricGameTestAdapter implements ModInitializer, IGameTestPla
         return Optional.empty();
     }
 
+    @Override
+    public void fireConfigReload() {
+        // the mod always reads the current values
+    }
+
 }
