@@ -137,7 +137,7 @@ are affected by a known issue (see below).
 | The time starts again after lighting and is saved | `burning/time_starts_again_after_lighting`, `burning/lit_time_is_saved`, `burning/lit_time_of_other_worlds`, `burning/lit_time_marks_chunk_as_changed` |
 | Campfires can break when they are burned out | `burning/breaks_when_burned_out` |
 | Lower light before going out | `burning/runs_out_indicator`, `burning/runs_out_light`, `burning/runs_out_from_the_beginning` |
-| Generated campfires burn infinitely (can be disabled), existing campfires do not change | `burning/generated_campfires`, `burning/generated_campfires_can_be_finite`, `burning/generated_campfires_in_singleplayer` (KI-6), `burning/default_state_is_stable` |
+| Generated campfires burn infinitely (can be disabled), existing campfires do not change | `burning/generated_campfires`, `burning/generated_campfires_can_be_finite`, `burning/generated_campfires_in_singleplayer`, `burning/default_state_is_stable` |
 | Vanilla cooking still works | `burning/still_cooks_food` |
 
 ### Block states
@@ -151,10 +151,10 @@ are affected by a known issue (see below).
 | Feature | Test(s) |
 |---|---|
 | Burnables extend the time up to a maximum | `burnable/extends_the_lit_time`, `burnable/maximum`, `burnable/changing_the_lit_time` |
-| Containers are kept, nothing is consumed in creative mode | `burnable/keeps_the_bucket`, `burnable/stack_with_remainder` (KI-4), `burnable/off_hand`, `burnable/creative_mode` |
+| Containers are kept, nothing is consumed in creative mode | `burnable/keeps_the_bucket`, `burnable/stack_with_remainder` (#109), `burnable/off_hand`, `burnable/creative_mode` |
 | Other items, unlit and infinite campfires, disabled option | `burnable/other_items`, `burnable/without_burn_time`, `burnable/unlit_or_infinite_campfire`, `burnable/can_be_disabled` |
 | The light is normal again after adding burnables | `burnable/removes_the_runs_out_indicator` |
-| Magma cream and items of data packs make a campfire infinite | `burnable/magma_cream_makes_infinite`, `burnable/magma_cream_without_burnables`, `burnable/infinite_campfire_does_not_run_out` (KI-5), `burnable/infinite_items_of_data_packs` |
+| Magma cream and items of data packs make a campfire infinite | `burnable/magma_cream_makes_infinite`, `burnable/magma_cream_without_burnables`, `burnable/infinite_campfire_does_not_run_out` (#108), `burnable/infinite_items_of_data_packs` |
 
 ### Rain and sleeping
 
@@ -198,13 +198,7 @@ same correction, so there the tests check the range of the config definition, no
 
 ## Known issues
 
-Bugs that are found by a test and not fixed yet are listed here, and their tests are marked with `KnownIssues`.
-
-| Id | Loader | Bug | Cause |
-|---|---|---|---|
-| KI-4 | all | A stack of burnables that leave a container (stackable only with other mods or data packs) is deleted completely, only one container is left | `CampfireBlockMixin#useProxy` replaces the whole stack in the hand with the container |
-| KI-5 | all | A campfire that is made infinite with magma cream while it runs out (last 600 ticks) keeps the lower light forever | `CampfireBlockMixin#useProxy` does not reset the block state `runs_out`, and infinite campfires do not update it anymore |
-| KI-6 | Forge | Generated campfires go out in singleplayer worlds, the options `GENERATED_*_IS_LIT_INFINITELY` have no effect there | `ForgeConfigHelper` listens to the config events only on dedicated servers (`Dist.DEDICATED_SERVER`) |
+None. Bugs that are found by a test and not fixed yet are listed here, and their tests are marked with `KnownIssues`.
 
 ## Code coverage
 
