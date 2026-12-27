@@ -62,6 +62,8 @@ and game tests in one job, then the server start test, for every loader on every
 
 - Nearly all logic is in the mixins `CampfireBlockMixin`, `CampfireBlockEntityMixin` and `BlockStateBaseMixin`, which add
   the block states `infinite` and `runs_out` to the vanilla campfires. Check them after every Minecraft update.
+- `StructureTemplateMixin` lets generated campfires burn infinitely. Do not change the default block states for that, it
+  changes the campfires of existing worlds.
 - The time after sleeping is handled in `CommonLoader#updateCampfiresAfterSleep`, called by a loader event or by
   `MixinServerLevel` on Fabric.
 - Fabric calls the maximum additional time `CAMPFIRE_MAX_LIT_TIME`, the other loaders `CAMPFIRE_MAX_LIT_TIME_EXTENSION`.
