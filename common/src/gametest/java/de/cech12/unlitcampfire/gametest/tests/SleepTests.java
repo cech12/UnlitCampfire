@@ -42,18 +42,22 @@ public final class SleepTests {
     }
 
     /**
-     * A player really sleeps (environment "sleep": midnight). The campfire loses the skipped time.
+     * A player really sleeps (environment "sleep": midnight). Both campfires lose the skipped time.
      */
     public static void sleepingPlayers(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         CampfireBlockEntity campfire = saved(helper, Campfires.CAMPFIRE.placeLit(helper));
+        BlockPos soulPos = TestUtils.CENTER.north(2);
+        helper.setBlock(soulPos, Campfires.SOUL_CAMPFIRE.state(true, false));
+        CampfireBlockEntity soulCampfire = saved(helper, helper.getBlockEntity(soulPos, CampfireBlockEntity.class));
         BlockPos bed = new BlockPos(0, 1, 0);
         helper.setBlock(bed.south(), Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.SOUTH).setValue(BedBlock.PART, BedPart.HEAD));
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         Map<String, Object> previous = GameTestPlatform.INSTANCE.getConfig();
         try {
             // the lit time is higher than a night, so that the campfire still burns afterward
-            GameTestPlatform.INSTANCE.setConfig(Map.of("CAMPFIRE_AFFECTED_BY_SLEEP_TIME", true, "CAMPFIRE_LIT_TIME", 100000));
+            GameTestPlatform.INSTANCE.setConfig(Map.of("CAMPFIRE_AFFECTED_BY_SLEEP_TIME", true, "CAMPFIRE_LIT_TIME", 100000,
+                    "SOUL_CAMPFIRE_AFFECTED_BY_SLEEP_TIME", true, "SOUL_CAMPFIRE_LIT_TIME", 100000));
             BlockPos pos = helper.absolutePos(bed.south());
             player.snapTo(pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5);
             player.startSleeping(pos);
@@ -63,12 +67,15 @@ public final class SleepTests {
             helper.assertTrue(player.isSleepingLongEnough(), "test setup broken: the player does not sleep");
             level.updateSleepingPlayerList();
             long before = Campfires.litTime(campfire);
+            long soulBefore = Campfires.litTime(soulCampfire);
             long timeBefore = level.getDayTime();
             level.tick(() -> true);
             long skipped = level.getDayTime() - timeBefore;
             helper.assertTrue(skipped > 1000, "test setup broken: the night was not skipped, skipped ticks: " + skipped);
             long burned = Campfires.litTime(campfire) - before;
             helper.assertTrue(Math.abs(burned - skipped) <= 2, "the campfire burned " + burned + " ticks in the skipped " + skipped + " ticks");
+            long soulBurned = Campfires.litTime(soulCampfire) - soulBefore;
+            helper.assertTrue(Math.abs(soulBurned - skipped) <= 2, "the soul campfire burned " + soulBurned + " ticks in the skipped " + skipped + " ticks");
         } finally {
             GameTestPlatform.INSTANCE.setConfig(previous);
             level.getServer().getPlayerList().remove(player);
@@ -94,7 +101,7 @@ public final class SleepTests {
         helper.succeed();
     }
 
-    /** Unlit, infinite and removed campfires, and campfires of other dimensions. */
+    /** Unlit, infinite (also with lit time 0) and removed campfires, and campfires of other dimensions or without a level. */
     public static void notAffectedCampfires(GameTestHelper helper) {
         for (Campfires kind : Campfires.values()) {
             Config.with(kind.option("X_AFFECTED_BY_SLEEP_TIME"), true, () -> {
@@ -109,6 +116,17 @@ public final class SleepTests {
                 helper.setBlock(TestUtils.CENTER, Blocks.AIR);
                 CommonLoader.updateCampfiresAfterSleep(helper.getLevel(), 700);
                 TestUtils.assertEquals(helper, Campfires.litTime(campfire), 0L, "lit time of a removed campfire");
+                // must be ignored without a crash
+                CampfireBlockEntity withoutLevel = new CampfireBlockEntity(helper.absolutePos(TestUtils.CENTER), kind.state(true, false));
+                CommonLoader.addCampfire(null);
+                CommonLoader.addCampfire(withoutLevel);
+                CommonLoader.updateCampfiresAfterSleep(helper.getLevel(), 700);
+                TestUtils.assertEquals(helper, Campfires.litTime(withoutLevel), 0L, "lit time of a campfire without level");
+            });
+            Config.with(Map.of(kind.option("X_AFFECTED_BY_SLEEP_TIME"), true, kind.option("X_LIT_TIME"), 0), () -> {
+                CampfireBlockEntity campfire = saved(helper, kind.placeLit(helper));
+                CommonLoader.updateCampfiresAfterSleep(helper.getLevel(), 700);
+                TestUtils.assertEquals(helper, Campfires.litTime(campfire), 0L, "lit time of a campfire with lit time 0");
             });
         }
         helper.succeed();
