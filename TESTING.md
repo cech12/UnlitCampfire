@@ -97,7 +97,7 @@ their own environment.
 `Campfires.tick` runs a campfire immediately without waiting for the server. Rain is only enabled within one tick, these
 tests have `sky_access` in their json, because the barrier ceiling would keep the rain away. `sleep/sleeping_players` runs in
 the test environment `sleep` (night), `burning/goes_out_in_the_world` in the environment `world`, because sleeping
-changes all campfires of the world.
+changes all campfires of the world. `rain/goes_out_in_the_world` waits for real rain in the environment `rain`.
 
 ### Writing a new test
 
@@ -134,10 +134,10 @@ are affected by a known issue (see below).
 | They go out after the lit time, also really ticked by the game | `burning/lit_time`, `burning/goes_out_in_the_world` |
 | Going out plays a sound and keeps the food | `burning/plays_extinguish_sound`, `burning/keeps_food_and_properties` |
 | Lit time 0, infinite campfires | `burning/lit_time_zero_burns_forever`, `burning/infinite` |
-| The time starts again after lighting and is saved | `burning/time_starts_again_after_lighting`, `burning/lit_time_is_saved`, `burning/lit_time_marks_chunk_as_changed` |
+| The time starts again after lighting and is saved | `burning/time_starts_again_after_lighting`, `burning/lit_time_is_saved`, `burning/lit_time_of_other_worlds`, `burning/lit_time_marks_chunk_as_changed` |
 | Campfires can break when they are burned out | `burning/breaks_when_burned_out` |
 | Lower light before going out | `burning/runs_out_indicator`, `burning/runs_out_light`, `burning/runs_out_from_the_beginning` |
-| Generated campfires burn infinitely (can be disabled), existing campfires do not change | `burning/generated_campfires`, `burning/generated_campfires_can_be_finite`, `burning/default_state_is_stable` |
+| Generated campfires burn infinitely (can be disabled), existing campfires do not change | `burning/generated_campfires`, `burning/generated_campfires_can_be_finite`, `burning/generated_campfires_in_singleplayer`, `burning/default_state_is_stable` |
 | Vanilla cooking still works | `burning/still_cooks_food` |
 
 ### Block states
@@ -151,19 +151,19 @@ are affected by a known issue (see below).
 | Feature | Test(s) |
 |---|---|
 | Burnables extend the time up to a maximum | `burnable/extends_the_lit_time`, `burnable/maximum`, `burnable/changing_the_lit_time` |
-| Containers are kept, nothing is consumed in creative mode | `burnable/keeps_the_bucket`, `burnable/stack_with_remainder` (KI-4), `burnable/creative_mode` |
-| Other items, unlit and infinite campfires, disabled option | `burnable/other_items`, `burnable/unlit_or_infinite_campfire`, `burnable/can_be_disabled` |
+| Containers are kept, nothing is consumed in creative mode | `burnable/keeps_the_bucket`, `burnable/stack_with_remainder` (#109), `burnable/off_hand`, `burnable/creative_mode` |
+| Other items, unlit and infinite campfires, disabled option | `burnable/other_items`, `burnable/without_burn_time`, `burnable/unlit_or_infinite_campfire`, `burnable/can_be_disabled` |
 | The light is normal again after adding burnables | `burnable/removes_the_runs_out_indicator` |
-| Magma cream and items of data packs make a campfire infinite | `burnable/magma_cream_makes_infinite`, `burnable/infinite_campfire_does_not_run_out` (KI-5), `burnable/infinite_items_of_data_packs` |
+| Magma cream and items of data packs make a campfire infinite | `burnable/magma_cream_makes_infinite`, `burnable/magma_cream_without_burnables`, `burnable/infinite_campfire_does_not_run_out` (#108), `burnable/infinite_items_of_data_packs` |
 
 ### Rain and sleeping
 
 | Feature | Test(s) |
 |---|---|
-| Campfires go out in the rain, short showers do not add up, a roof protects them | `rain/goes_out`, `rain/time_starts_again`, `rain/time_starts_again_after_lighting`, `rain/roof` |
+| Campfires go out in the rain, short showers do not add up, a roof protects them | `rain/goes_out`, `rain/goes_out_in_the_world`, `rain/time_starts_again`, `rain/time_starts_again_after_lighting`, `rain/roof` |
 | The rain time ends in the same tick as the lit time or the normal light | `rain/burned_out_in_the_same_tick` |
 | Infinite campfires ignore the rain, vanilla behavior with lit time 0 and rain time -1 | `rain/infinite_campfires`, `rain/lit_time_zero_goes_out` (#40), `rain/without_mod_behavior` |
-| Particle factor in the rain | `rain/particle_factor` |
+| Particle factor in the rain | `rain/particle_factor`, `rain/smoke_factor` |
 | Sleeping lets the campfires burn down | `sleep/sleeping_players`, `sleep/option`, `sleep/not_affected_campfires`, `sleep/campfire_that_was_not_saved` |
 | Other mods can change the wake-up time (Forge, NeoForge) | `sleep/wake_up_time_of_other_mods` |
 
@@ -198,12 +198,7 @@ same correction, so there the tests check the range of the config definition, no
 
 ## Known issues
 
-Bugs that are found by a test and not fixed yet are listed here, and their tests are marked with `KnownIssues`.
-
-| Id | Loader | Bug | Cause |
-|---|---|---|---|
-| KI-4 | all | A stack of burnables that leave a container (stackable only with other mods or data packs) is deleted completely, only one container is left | `CampfireBlockMixin#useProxy` replaces the whole stack in the hand with the container |
-| KI-5 | all | A campfire that is made infinite with magma cream while it runs out (last 600 ticks) keeps the lower light forever | `CampfireBlockMixin#useProxy` does not reset the block state `runs_out`, and infinite campfires do not update it anymore |
+None. Bugs that are found by a test and not fixed yet are listed here, and their tests are marked with `KnownIssues`.
 
 ## Code coverage
 

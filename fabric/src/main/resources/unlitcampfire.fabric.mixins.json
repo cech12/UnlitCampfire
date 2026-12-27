@@ -3,8 +3,7 @@
   "package": "${group}.mixin",
   "compatibilityLevel": "JAVA_${java_version}",
   "mixins": [
-    "MixinServerLevel",
-    "MixinStructureTemplate"
+    "MixinServerLevel"
   ],
   "client": [
   ],
