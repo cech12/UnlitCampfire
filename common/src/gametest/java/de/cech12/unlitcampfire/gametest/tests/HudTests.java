@@ -2,6 +2,7 @@ package de.cech12.unlitcampfire.gametest.tests;
 
 import de.cech12.unlitcampfire.gametest.Campfires;
 import de.cech12.unlitcampfire.gametest.GameTestPlatform;
+import de.cech12.unlitcampfire.gametest.Resources;
 import de.cech12.unlitcampfire.gametest.TestUtils;
 import de.cech12.unlitcampfire.gametest.UnlitCampfireGameTests;
 import net.minecraft.core.BlockPos;
@@ -27,6 +28,7 @@ public final class HudTests {
     public static void register(UnlitCampfireGameTests.TestCollector tests) {
         tests.add("hud/jade", HudTests::jade);
         tests.add("hud/the_one_probe", HudTests::theOneProbe);
+        tests.add("hud/texts", HudTests::texts);
     }
 
     private static Optional<CompoundTag> jadeData(GameTestHelper helper) {
@@ -79,6 +81,13 @@ public final class HudTests {
         }
         helper.setBlock(POS, Blocks.STONE);
         probeTexts(helper).ifPresent(texts -> helper.assertTrue(texts.isEmpty(), "there is a text for another block"));
+        helper.succeed();
+    }
+
+    /** The English texts, with the placeholder for the remaining seconds. */
+    public static void texts(GameTestHelper helper) {
+        TestUtils.assertEquals(helper, Resources.english(Component.translatable("hud.unlitcampfire.n_seconds", 95)), "Burn time: 95s", "text of the remaining time");
+        TestUtils.assertEquals(helper, Resources.english(Component.translatable("hud.unlitcampfire.infinite")), "Burns forever", "text of an infinite campfire");
         helper.succeed();
     }
 
