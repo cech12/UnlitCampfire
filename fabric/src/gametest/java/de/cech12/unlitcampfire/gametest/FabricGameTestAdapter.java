@@ -3,6 +3,7 @@ package de.cech12.unlitcampfire.gametest;
 import de.cech12.unlitcampfire.compat.JadeCompat;
 import de.cech12.unlitcampfire.platform.FabricConfigHelper;
 import me.shedaniel.autoconfig.AutoConfig;
+import me.shedaniel.autoconfig.annotation.ConfigEntry;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -147,6 +148,28 @@ public final class FabricGameTestAdapter implements ModInitializer, IGameTestPla
     @Override
     public void fireConfigReload() {
         // the mod always reads the current values
+    }
+
+    @Override
+    public Map<String, Integer> configTooltipLines() {
+        Map<String, Integer> lines = new LinkedHashMap<>();
+        for (Field category : FabricConfigHelper.class.getFields()) {
+            if (Modifier.isStatic(category.getModifiers())) {
+                continue;
+            }
+            lines.put(category.getName(), tooltipLines(category));
+            for (Field option : category.getType().getFields()) {
+                if (!Modifier.isStatic(option.getModifiers())) {
+                    lines.put(category.getName() + "." + option.getName(), tooltipLines(option));
+                }
+            }
+        }
+        return lines;
+    }
+
+    private static int tooltipLines(Field field) {
+        ConfigEntry.Gui.Tooltip tooltip = field.getAnnotation(ConfigEntry.Gui.Tooltip.class);
+        return tooltip == null ? 0 : tooltip.count();
     }
 
 }

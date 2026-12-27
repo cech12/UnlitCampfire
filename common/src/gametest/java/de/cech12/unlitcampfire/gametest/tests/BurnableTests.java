@@ -15,6 +15,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CookingFuel;
@@ -24,6 +26,7 @@ import net.minecraft.world.level.storage.loot.providers.number.ints.ResolvableIn
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -52,6 +55,7 @@ public final class BurnableTests {
         tests.add("burnable/infinite_campfire_does_not_run_out", BurnableTests::infiniteCampfireDoesNotRunOut);
         tests.add("burnable/off_hand", BurnableTests::offHand);
         tests.add("burnable/magma_cream_without_burnables", BurnableTests::magmaCreamWithoutBurnables);
+        tests.add("burnable/interaction_result", BurnableTests::interactionResult);
         tests.add("burnable/without_burn_time", BurnableTests::withoutBurnTime);
     }
 
@@ -95,6 +99,9 @@ public final class BurnableTests {
                 use(helper, GameType.SURVIVAL, new ItemStack(Items.STICK));
                 assertHand(helper, use(helper, GameType.SURVIVAL, new ItemStack(Items.STICK)), new ItemStack(Items.STICK));
                 TestUtils.assertEquals(helper, Campfires.litTime(limited), -100L, "lit time with a lower maximum");
+                Campfires.tick(helper, 1);
+                assertHand(helper, use(helper, GameType.SURVIVAL, new ItemStack(Items.STICK)), ItemStack.EMPTY);
+                TestUtils.assertEquals(helper, Campfires.litTime(limited), -199L, "lit time after refilling");
             });
         }
         helper.succeed();
@@ -111,6 +118,8 @@ public final class BurnableTests {
             CampfireBlockEntity campfire = kind.placeLit(helper);
             ServerPlayer player = use(helper, GameType.SURVIVAL, new ItemStack(Items.WOODEN_SHOVEL));
             helper.assertTrue(player.getMainHandItem().is(Items.WOODEN_SHOVEL), "the shovel is burned");
+            helper.assertFalse(Campfires.isLit(helper), "the shovel does not put out the campfire");
+            TestUtils.assertEquals(helper, player.getMainHandItem().getDamageValue(), 1, "damage of the shovel");
             TestUtils.assertEquals(helper, Campfires.litTime(campfire), 0L, "lit time after using a shovel");
         }
         helper.succeed();
@@ -172,18 +181,30 @@ public final class BurnableTests {
                     TestUtils.assertEquals(helper, Campfires.litTime(campfire), 0L, "lit time after using " + item);
                 }
             }
+            // with a lit time of 0 every campfire is infinite
+            Config.with(kind.option("X_LIT_TIME"), 0, () -> {
+                for (var item : List.of(Items.COAL, Items.MAGMA_CREAM)) {
+                    CampfireBlockEntity campfire = kind.placeLit(helper);
+                    assertHand(helper, use(helper, GameType.SURVIVAL, new ItemStack(item)), new ItemStack(item));
+                    TestUtils.assertEquals(helper, helper.getBlockState(POS), kind.state(true, false), "campfire with lit time 0 after using " + item);
+                    TestUtils.assertEquals(helper, Campfires.litTime(campfire), 0L, "lit time with lit time 0 after using " + item);
+                }
+            });
         }
         helper.succeed();
     }
 
     public static void magmaCreamMakesInfinite(GameTestHelper helper) {
         for (Campfires kind : Campfires.values()) {
-            kind.placeLit(helper);
+            CampfireBlockEntity campfire = kind.placeLit(helper);
             Campfires.tick(helper, 100);
+            TestUtils.assertEquals(helper, Campfires.litTime(campfire), 100L, "lit time before using magma cream");
             ServerPlayer player = use(helper, GameType.SURVIVAL, new ItemStack(Items.MAGMA_CREAM, 2));
             assertHand(helper, player, new ItemStack(Items.MAGMA_CREAM));
             TestUtils.assertEquals(helper, helper.getBlockState(POS), kind.state(true, true), "campfire after using magma cream");
             TestUtils.assertEquals(helper, player.getStats().getValue(Stats.CUSTOM.get(Stats.INTERACT_WITH_CAMPFIRE)), 1, "statistic");
+            Campfires.tick(helper, 1);
+            TestUtils.assertEquals(helper, Campfires.litTime(campfire), 0L, "lit time after using magma cream");
             TestUtils.assertEquals(helper, Campfires.ticksUntilUnlit(helper, 5000), -1, "ticks until unlit");
         }
         helper.succeed();
@@ -191,7 +212,9 @@ public final class BurnableTests {
 
     /** Data packs can add other items with the tag unlitcampfire:makes_campfire_infinite. */
     public static void infiniteItemsOfDataPacks(GameTestHelper helper) {
-        helper.assertTrue(new ItemStack(Items.MAGMA_CREAM).is(ModTags.Items.MAKES_CAMPFIRE_INFINITE), "magma cream is not in the tag");
+        List<Item> items = new ArrayList<>();
+        BuiltInRegistries.ITEM.getTagOrEmpty(ModTags.Items.MAKES_CAMPFIRE_INFINITE).forEach(item -> items.add(item.value()));
+        TestUtils.assertEquals(helper, items, List.of(Items.MAGMA_CREAM), "items that make a campfire infinite by default");
         TestUtils.withTag(BuiltInRegistries.ITEM, ModTags.Items.MAKES_CAMPFIRE_INFINITE, Items.DIAMOND, () -> {
             Campfires.CAMPFIRE.placeLit(helper);
             assertHand(helper, use(helper, GameType.SURVIVAL, new ItemStack(Items.DIAMOND)), ItemStack.EMPTY);
@@ -214,6 +237,11 @@ public final class BurnableTests {
             helper.assertFalse(access.unlitCampfire$removeLitTime(1), "time was removed after the end");
             CampfireBlockEntity unlit = kind.place(helper, kind.state(false, false));
             helper.assertFalse(Campfires.access(unlit).unlitCampfire$addLitTime(10) || Campfires.access(unlit).unlitCampfire$removeLitTime(10), "the lit time of an unlit campfire was changed");
+            CampfireBlockEntity infinite = kind.place(helper, kind.state(true, true));
+            helper.assertFalse(Campfires.access(infinite).unlitCampfire$addLitTime(10) || Campfires.access(infinite).unlitCampfire$removeLitTime(10), "the lit time of an infinite campfire was changed");
+            // the block entity does not know its block without a level
+            CampfireBlockEntity withoutLevel = new CampfireBlockEntity(helper.absolutePos(POS), kind.state(true, false));
+            helper.assertFalse(Campfires.access(withoutLevel).unlitCampfire$isSoulCampfire(), "a campfire without level is a soul campfire");
         }
         helper.succeed();
     }
@@ -265,6 +293,31 @@ public final class BurnableTests {
             });
         }
         helper.succeed();
+    }
+
+    /** Only a successful interaction swings the arm. Otherwise, the item can still be used for something else. */
+    public static void interactionResult(GameTestHelper helper) {
+        for (Campfires kind : Campfires.values()) {
+            for (Item item : List.of(Items.COAL, Items.MAGMA_CREAM)) {
+                kind.placeLit(helper);
+                TestUtils.assertEquals(helper, interact(helper, item), InteractionResult.SUCCESS_SERVER, "result of using " + item);
+                kind.place(helper, kind.state(false, false));
+                helper.assertFalse(interact(helper, item).consumesAction(), item + " can be used on an unlit campfire");
+                kind.place(helper, kind.state(true, true));
+                helper.assertFalse(interact(helper, item).consumesAction(), item + " can be used on an infinite campfire");
+            }
+            Campfires.access(kind.placeLit(helper)).unlitCampfire$addLitTime(2000);
+            helper.assertFalse(interact(helper, Items.COAL).consumesAction(), "coal can be used on a campfire with the maximum lit time");
+            kind.placeLit(helper);
+            helper.assertFalse(interact(helper, Items.DIAMOND).consumesAction(), "a diamond can be used");
+        }
+        helper.succeed();
+    }
+
+    private static InteractionResult interact(GameTestHelper helper, Item item) {
+        ServerPlayer player = TestUtils.player(helper, GameType.SURVIVAL, new ItemStack(item));
+        BlockPos pos = helper.absolutePos(POS);
+        return player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
     }
 
     /** The option for burnables does not affect the items that make a campfire infinite. */

@@ -152,7 +152,7 @@ are affected by a known issue (see below).
 |---|---|
 | Burnables extend the time up to a maximum | `burnable/extends_the_lit_time`, `burnable/maximum`, `burnable/changing_the_lit_time` |
 | Containers are kept, nothing is consumed in creative mode | `burnable/keeps_the_bucket`, `burnable/stack_with_remainder` (#109), `burnable/off_hand`, `burnable/creative_mode` |
-| Other items, unlit and infinite campfires, disabled option | `burnable/other_items`, `burnable/without_burn_time`, `burnable/unlit_or_infinite_campfire`, `burnable/can_be_disabled` |
+| Other items, unlit and infinite campfires, disabled option | `burnable/other_items`, `burnable/without_burn_time`, `burnable/unlit_or_infinite_campfire`, `burnable/can_be_disabled`, `burnable/interaction_result` |
 | The light is normal again after adding burnables | `burnable/removes_the_runs_out_indicator` |
 | Magma cream and items of data packs make a campfire infinite | `burnable/magma_cream_makes_infinite`, `burnable/magma_cream_without_burnables`, `burnable/infinite_campfire_does_not_run_out` (#108), `burnable/infinite_items_of_data_packs` |
 
@@ -173,6 +173,7 @@ are affected by a known issue (see below).
 |---|---|
 | Data for Jade (Fabric, NeoForge) | `hud/jade` |
 | Text of The One Probe (NeoForge) | `hud/the_one_probe` |
+| English texts of both | `hud/texts` |
 
 The tests call the integration code directly with minimal implementations of the API interfaces. On loaders without the
 integration they pass without a check, like `sleep/wake_up_time_of_other_mods` on Fabric.
@@ -184,6 +185,7 @@ integration they pass without a check, like `sleep/wake_up_time_of_other_mods` o
 | Config defaults, also while the config is not loaded (Forge, NeoForge), and ranges | `config/default_values`, `config/default_values_while_not_loaded`, `config/values_are_limited` |
 | Every option changes exactly one value | `config/every_option_is_used` |
 | The config screen tooltips (Fabric) show the real defaults and ranges | `config/tooltips_show_defaults_and_ranges` |
+| Every option of the config screen (Fabric) has a name and all tooltip lines (#51) | `config/menu_texts` |
 
 On Forge and NeoForge the config system corrects values outside the range when it loads the file. The adapters apply the
 same correction, so there the tests check the range of the config definition, not the loading of a file.

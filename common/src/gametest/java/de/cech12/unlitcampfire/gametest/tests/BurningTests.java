@@ -112,16 +112,22 @@ public final class BurningTests {
     }
 
     /**
-     * The placed block is really ticked by the game. The campfire is prepared to burn only 20 ticks. It has
+     * The placed blocks are really ticked by the game. The campfires are prepared to burn only 20 ticks. They have
      * an own test environment, because the sleep tests change all campfires of the world.
      */
     public static void goesOutInTheWorld(GameTestHelper helper) {
-        CampfireBlockEntity campfire = Campfires.CAMPFIRE.placeLit(helper);
-        Campfires.access(campfire).unlitCampfire$removeLitTime(1980);
+        Map<Campfires, BlockPos> positions = Map.of(Campfires.CAMPFIRE, POS, Campfires.SOUL_CAMPFIRE, POS.north(2));
+        positions.forEach((kind, pos) -> {
+            helper.setBlock(pos, kind.state(true, false));
+            Campfires.access(helper.getBlockEntity(pos, CampfireBlockEntity.class)).unlitCampfire$removeLitTime(1980);
+        });
         helper.startSequence()
-                .thenExecuteAfter(15, () -> helper.assertTrue(Campfires.isLit(helper), "the campfire went out too early"))
-                .thenExecuteAfter(10, () -> helper.assertFalse(Campfires.isLit(helper), "the campfire still burns"))
-                .thenExecuteAfter(2, () -> TestUtils.assertEquals(helper, Campfires.litTime(campfire), 0L, "lit time of the unlit campfire"))
+                .thenExecuteAfter(15, () -> positions.forEach((kind, pos) ->
+                        helper.assertTrue(helper.getBlockState(pos).getValue(CampfireBlock.LIT), "the " + kind + " went out too early")))
+                .thenExecuteAfter(10, () -> positions.forEach((kind, pos) ->
+                        helper.assertFalse(helper.getBlockState(pos).getValue(CampfireBlock.LIT), "the " + kind + " still burns")))
+                .thenExecuteAfter(2, () -> positions.forEach((kind, pos) ->
+                        TestUtils.assertEquals(helper, Campfires.litTime(helper.getBlockEntity(pos, CampfireBlockEntity.class)), 0L, "lit time of the unlit " + kind)))
                 .thenSucceed();
     }
 
@@ -379,6 +385,7 @@ public final class BurningTests {
             TestUtils.assertEquals(helper, Campfires.litTime(campfire), 0L, "lit time after adding food");
             Campfires.tick(helper, 600);
             helper.assertItemEntityCountIs(Items.COOKED_COD, POS, 3, 1);
+            TestUtils.assertEquals(helper, Campfires.litTime(campfire), 600L, "lit time after cooking");
         }
         helper.succeed();
     }

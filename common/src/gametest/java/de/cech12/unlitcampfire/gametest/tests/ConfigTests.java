@@ -3,6 +3,7 @@ package de.cech12.unlitcampfire.gametest.tests;
 import de.cech12.unlitcampfire.gametest.Campfires;
 import de.cech12.unlitcampfire.gametest.Config;
 import de.cech12.unlitcampfire.gametest.GameTestPlatform;
+import de.cech12.unlitcampfire.gametest.Platforms;
 import de.cech12.unlitcampfire.gametest.Resources;
 import de.cech12.unlitcampfire.gametest.TestUtils;
 import de.cech12.unlitcampfire.gametest.UnlitCampfireGameTests;
@@ -12,8 +13,10 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
+import java.util.stream.Stream;
 
 /**
  * Defaults, ranges and tooltips of the config options.
@@ -34,6 +37,7 @@ public final class ConfigTests {
         tests.add("config/every_option_is_used", ConfigTests::everyOptionIsUsed);
         tests.add("config/values_are_limited", ConfigTests::valuesAreLimited);
         tests.add("config/tooltips_show_defaults_and_ranges", ConfigTests::tooltipsShowDefaultsAndRanges);
+        tests.add("config/menu_texts", ConfigTests::menuTexts);
     }
 
     private static Map<String, Number> numbers(Campfires kind) {
@@ -147,6 +151,28 @@ public final class ConfigTests {
                 }
             });
             switches(kind).forEach((option, value) -> Resources.assertConfigTooltip(helper, category + option, String.valueOf(value.defaultValue())));
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Regression test for #51: every option in the config screen (Cloth Config, Fabric) has a name, and the tooltip has
+     * exactly as many translated lines as the config class shows.
+     */
+    public static void menuTexts(GameTestHelper helper) {
+        Map<String, Integer> translated = new TreeMap<>();
+        for (Campfires kind : Campfires.values()) {
+            String category = kind.option("X");
+            translated.put(category, Resources.configTooltipLines(helper, category));
+            Stream.concat(numbers(kind).keySet().stream(), switches(kind).keySet().stream())
+                    // other name on Fabric
+                    .map(option -> category + "." + option.replace("_EXTENSION", ""))
+                    .forEach(option -> translated.put(option, Resources.configTooltipLines(helper, option)));
+        }
+        Map<String, Integer> shown = GameTestPlatform.INSTANCE.configTooltipLines();
+        helper.assertTrue(!shown.isEmpty() || !Platforms.current().equals(Platforms.FABRIC), "test setup broken: no tooltips found");
+        if (!shown.isEmpty()) {
+            TestUtils.assertEquals(helper, translated, new TreeMap<>(shown), "tooltip lines");
         }
         helper.succeed();
     }
