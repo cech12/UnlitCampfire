@@ -3,7 +3,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/) and this project adheres to [this versioning scheme](https://gist.github.com/cech12/69319028e88c50349a6b044000a6607b).
 
-## [Unreleased]
+## [1.21.11-3.6.1.3] - 2026-12-27
 ### Fixed
 - campfires that were made infinite while they ran out kept their lower light forever #108
 - using a stack of burnables that leave a container (possible with other mods or data packs) deleted the whole stack #109
