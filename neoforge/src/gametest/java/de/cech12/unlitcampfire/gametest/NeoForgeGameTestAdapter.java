@@ -1,20 +1,43 @@
 package de.cech12.unlitcampfire.gametest;
 
 import de.cech12.unlitcampfire.Constants;
+import de.cech12.unlitcampfire.compat.JadeCompat;
+import de.cech12.unlitcampfire.compat.TOPCompat;
 import de.cech12.unlitcampfire.platform.NeoForgeConfigHelper;
+import mcjty.theoneprobe.api.CompoundText;
+import mcjty.theoneprobe.api.IProbeHitData;
+import mcjty.theoneprobe.api.IProbeInfo;
+import mcjty.theoneprobe.api.IProbeInfoProvider;
+import mcjty.theoneprobe.api.ITheOneProbe;
+import mcjty.theoneprobe.api.ProbeMode;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.clock.ClockTimeMarkers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.config.IConfigSpec;
 import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.ClockAdjustment;
+import net.neoforged.neoforge.event.level.SleepFinishedTimeEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import snownee.jade.api.BlockAccessor;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Thin NeoForge adapter for the common game tests. Only part of the gametest source set.
@@ -117,6 +140,64 @@ public final class NeoForgeGameTestAdapter implements IGameTestPlatform {
     @Override
     public boolean canEnchant(ItemStack stack, Holder<Enchantment> enchantment) {
         return stack.supportsEnchantment(enchantment);
+    }
+
+    @Override
+    public boolean postSleepFinished(ServerLevel level, SleepAdjustment adjustment, long ticks) {
+        NeoForge.EVENT_BUS.post(new SleepFinishedTimeEvent(level, switch (adjustment) {
+            case ABSOLUTE -> new ClockAdjustment.Absolute(ticks);
+            case RELATIVE -> new ClockAdjustment.Relative(ticks);
+            case WAKE_UP_MARKER -> new ClockAdjustment.Marker(ClockTimeMarkers.WAKE_UP_FROM_SLEEP);
+            case UNKNOWN_MARKER -> new ClockAdjustment.Marker(ResourceKey.create(ClockTimeMarkers.ROOT_ID, Constants.id("unknown")));
+        }));
+        return true;
+    }
+
+    /** Minimal implementation of an API interface of another mod. */
+    @SuppressWarnings("unchecked")
+    private static <T> T proxy(Class<T> type, InvocationHandler handler) {
+        return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, handler);
+    }
+
+    @Override
+    public Optional<CompoundTag> jadeServerData(ServerLevel level, BlockPos pos) {
+        BlockAccessor accessor = proxy(BlockAccessor.class, (proxy, method, args) -> switch (method.getName()) {
+            case "getBlockState" -> level.getBlockState(pos);
+            case "getBlockEntity" -> level.getBlockEntity(pos);
+            default -> throw new UnsupportedOperationException(method.getName());
+        });
+        CompoundTag data = new CompoundTag();
+        new JadeCompat().appendServerData(data, accessor);
+        return Optional.of(data);
+    }
+
+    @Override
+    public Optional<List<Component>> theOneProbeTexts(ServerLevel level, BlockPos pos) {
+        List<IProbeInfoProvider> providers = new ArrayList<>();
+        new TOPCompat.PluginTOPRegistry().apply(proxy(ITheOneProbe.class, (proxy, method, args) -> {
+            if (!method.getName().equals("registerProvider")) {
+                throw new UnsupportedOperationException(method.getName());
+            }
+            providers.add((IProbeInfoProvider) args[0]);
+            return null;
+        }));
+        List<Component> texts = new ArrayList<>();
+        IProbeInfo info = proxy(IProbeInfo.class, (proxy, method, args) -> {
+            switch (method.getName()) {
+                case "text" -> texts.add(((CompoundText) args[0]).get());
+                case "horizontal" -> { }
+                default -> throw new UnsupportedOperationException(method.getName());
+            }
+            return proxy;
+        });
+        IProbeHitData hitData = proxy(IProbeHitData.class, (proxy, method, args) -> {
+            if (!method.getName().equals("getPos")) {
+                throw new UnsupportedOperationException(method.getName());
+            }
+            return pos;
+        });
+        providers.getFirst().addProbeInfo(ProbeMode.NORMAL, info, null, level, level.getBlockState(pos), hitData);
+        return Optional.of(texts);
     }
 
 }

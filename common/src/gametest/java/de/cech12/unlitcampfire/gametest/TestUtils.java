@@ -1,6 +1,7 @@
 package de.cech12.unlitcampfire.gametest;
 
 import com.mojang.authlib.GameProfile;
+import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.advancements.triggers.InventoryChangeTrigger;
 import net.minecraft.advancements.triggers.RecipeUnlockedTrigger;
@@ -13,6 +14,7 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -20,6 +22,7 @@ import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.server.players.PlayerList;
 import net.minecraft.tags.TagKey;
 import net.minecraft.tags.TagLoader;
 import net.minecraft.world.InteractionHand;
@@ -204,6 +207,35 @@ public final class TestUtils {
     /** @return stack with its components as text for assertion messages */
     public static String describe(ItemStack stack) {
         return stack + " " + stack.getComponentsPatch();
+    }
+
+    /**
+     * Runs code while a player of the world stands next to {@link #CENTER}. The code must not wait for later ticks.
+     *
+     * @return all packets that were sent to this player
+     */
+    public static List<Packet<?>> packetsDuring(GameTestHelper helper, Runnable code) {
+        List<Packet<?>> packets = new ArrayList<>();
+        Connection connection = new Connection(PacketFlow.SERVERBOUND) {
+            @Override
+            public void send(Packet<?> packet, ChannelFutureListener listener, boolean flush) {
+                packets.add(packet);
+            }
+        };
+        new EmbeddedChannel(connection);
+        CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "test-mock-player"), false);
+        PlayerList players = helper.getLevel().getServer().getPlayerList();
+        ServerPlayer player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(), cookie.gameProfile(), cookie.clientInformation());
+        players.placeNewPlayer(connection, player, cookie);
+        try {
+            Vec3 pos = helper.absoluteVec(Vec3.atBottomCenterOf(CENTER.north()));
+            player.snapTo(pos.x, pos.y, pos.z, 0, 0);
+            packets.clear();
+            code.run();
+            return List.copyOf(packets);
+        } finally {
+            players.remove(player);
+        }
     }
 
 }

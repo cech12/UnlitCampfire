@@ -4,10 +4,14 @@ import de.cech12.unlitcampfire.gametest.Campfires;
 import de.cech12.unlitcampfire.gametest.Config;
 import de.cech12.unlitcampfire.gametest.TestUtils;
 import de.cech12.unlitcampfire.gametest.UnlitCampfireGameTests;
+import de.cech12.unlitcampfire.mixinaccess.ICampfireBlockMixin;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.commands.FillBiomeCommand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
 
@@ -29,6 +33,9 @@ public final class RainTests {
         tests.add("rain/without_mod_behavior", RainTests::burnsForeverInRain);
         tests.add("rain/roof", RainTests::roof);
         tests.add("rain/particle_factor", RainTests::particleFactor);
+        tests.add("rain/time_starts_again_after_lighting", RainTests::timeStartsAgainAfterLighting);
+        tests.add("rain/lit_time_zero_goes_out", RainTests::litTimeZeroGoesOut);
+        tests.add("rain/burned_out_in_the_same_tick", RainTests::burnedOutInTheSameTick);
     }
 
     /** Runs code while it is raining. It must not wait for later ticks, because the weather is the same for all tests. */
@@ -147,6 +154,54 @@ public final class RainTests {
         var state = helper.getBlockState(POS);
         state.getBlock().animateTick(state, helper.getLevel(), helper.absolutePos(POS), random);
         return calls[0];
+    }
+
+    /** A campfire that was put out and lit again in the rain burns the full rain time. */
+    public static void timeStartsAgainAfterLighting(GameTestHelper helper) {
+        inRain(helper, () -> {
+            Campfires.CAMPFIRE.placeLit(helper);
+            Campfires.tick(helper, 100);
+            helper.useBlock(POS, TestUtils.player(helper, GameType.SURVIVAL, new ItemStack(Items.WOODEN_SHOVEL)));
+            helper.assertFalse(Campfires.isLit(helper), "test setup broken: still lit");
+            Campfires.tick(helper, 1);
+            helper.useBlock(POS, TestUtils.player(helper, GameType.SURVIVAL, new ItemStack(Items.FLINT_AND_STEEL)));
+            TestUtils.assertEquals(helper, Campfires.ticksUntilUnlit(helper, 3000), 160, "ticks in the rain after lighting it again");
+        });
+        helper.succeed();
+    }
+
+    /** Regression test for #40: with lit time 0 the rain still puts out the campfire if infinite campfires do not ignore it. */
+    public static void litTimeZeroGoesOut(GameTestHelper helper) {
+        inRain(helper, () -> {
+            for (Campfires kind : Campfires.values()) {
+                Config.with(Map.of(kind.option("X_LIT_TIME"), 0, kind.option("X_RAIN_UNLIT_TIME"), 30, kind.option("INFINITE_X_IGNORES_RAIN"), false), () -> {
+                    kind.placeLit(helper);
+                    TestUtils.assertEquals(helper, Campfires.ticksUntilUnlit(helper, 1000), 30, "ticks of " + kind + " in the rain");
+                });
+            }
+        });
+        helper.succeed();
+    }
+
+    /** The time in the rain ends in the same tick as the lit time (the campfire must break) or as the normal light. */
+    public static void burnedOutInTheSameTick(GameTestHelper helper) {
+        inRain(helper, () -> {
+            for (Campfires kind : Campfires.values()) {
+                Config.with(Map.of(kind.option("X_LIT_TIME"), 30, kind.option("X_RAIN_UNLIT_TIME"), 30, kind.option("X_BREAKS_WHEN_UNLIT_BY_TIME"), true), () -> {
+                    kind.placeLit(helper);
+                    Campfires.tick(helper, 30);
+                    helper.assertBlockPresent(Blocks.AIR, POS);
+                });
+                Config.with(Map.of(kind.option("X_LIT_TIME"), 100, kind.option("X_RUN_OUT_INDICATOR_TIME"), 70, kind.option("X_RAIN_UNLIT_TIME"), 30), () -> {
+                    kind.placeLit(helper);
+                    Campfires.tick(helper, 29);
+                    TestUtils.assertEquals(helper, helper.getBlockState(POS), kind.state(true, false).setValue(ICampfireBlockMixin.RUNS_OUT, false), "campfire before going out");
+                    Campfires.tick(helper, 1);
+                    TestUtils.assertEquals(helper, helper.getBlockState(POS), kind.state(false, false), "campfire that went out in the rain");
+                });
+            }
+        });
+        helper.succeed();
     }
 
 }
