@@ -3,8 +3,6 @@ package de.cech12.unlitcampfire.gametest.tests;
 import de.cech12.unlitcampfire.ModTags;
 import de.cech12.unlitcampfire.gametest.Campfires;
 import de.cech12.unlitcampfire.gametest.Config;
-import de.cech12.unlitcampfire.gametest.KnownIssues;
-import de.cech12.unlitcampfire.gametest.Platforms;
 import de.cech12.unlitcampfire.gametest.Resources;
 import de.cech12.unlitcampfire.gametest.TestUtils;
 import de.cech12.unlitcampfire.gametest.UnlitCampfireGameTests;
@@ -19,11 +17,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.entity.CampfireBlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Using items on a lit campfire: burnable items extend the lit time, magma cream makes it infinite.
@@ -213,7 +209,7 @@ public final class BurnableTests {
         helper.succeed();
     }
 
-    /** Only one item of a stack is used, also if it leaves a container (stackable only with other mods or data packs). */
+    /** Regression test for #109: only one item of a stack is used, also if it leaves a container (stackable only with other mods or data packs). */
     public static void stackWithRemainder(GameTestHelper helper) {
         for (Campfires kind : Campfires.values()) {
             CampfireBlockEntity campfire = kind.placeLit(helper);
@@ -222,13 +218,13 @@ public final class BurnableTests {
             stack.setCount(3);
             ServerPlayer player = use(helper, GameType.SURVIVAL, stack);
             TestUtils.assertEquals(helper, Campfires.litTime(campfire), -20000L, "lit time after adding lava");
-            KnownIssues.check(helper, "KI-4: a burnable that leaves a container deletes the rest of the stack", Set.of(Platforms.FABRIC, Platforms.FORGE, Platforms.NEOFORGE), () ->
-                    TestUtils.assertEquals(helper, player.getInventory().countItem(Items.LAVA_BUCKET), 2, "remaining lava buckets"));
+            helper.assertTrue(player.getMainHandItem().is(Items.LAVA_BUCKET) && player.getMainHandItem().getCount() == 2, "main hand contains " + player.getMainHandItem() + " instead of 2 lava buckets");
+            TestUtils.assertEquals(helper, player.getInventory().countItem(Items.BUCKET), 1, "empty buckets");
         }
         helper.succeed();
     }
 
-    /** A campfire that is made infinite shortly before it goes out gets its full light back. */
+    /** Regression test for #108: a campfire that is made infinite shortly before it goes out gets its full light back. */
     public static void infiniteCampfireDoesNotRunOut(GameTestHelper helper) {
         for (Campfires kind : Campfires.values()) {
             kind.placeLit(helper);
@@ -236,10 +232,11 @@ public final class BurnableTests {
             helper.assertTrue(helper.getBlockState(POS).getValue(ICampfireBlockMixin.RUNS_OUT), "test setup broken: does not run out");
             use(helper, GameType.SURVIVAL, new ItemStack(Items.MAGMA_CREAM));
             Campfires.tick(helper, 1);
-            BlockState infinite = helper.getBlockState(POS);
-            TestUtils.assertEquals(helper, infinite.setValue(ICampfireBlockMixin.RUNS_OUT, false), kind.state(true, true), "campfire after using magma cream");
-            KnownIssues.check(helper, "KI-5: a campfire that is made infinite while it runs out keeps the lower light", Set.of(Platforms.FABRIC, Platforms.FORGE, Platforms.NEOFORGE), () ->
-                    helper.assertFalse(infinite.getValue(ICampfireBlockMixin.RUNS_OUT), "the infinite campfire still runs out"));
+            TestUtils.assertEquals(helper, helper.getBlockState(POS), kind.state(true, true), "campfire after using magma cream");
+            // campfires of worlds that were saved before the fix
+            kind.place(helper, kind.state(true, true).setValue(ICampfireBlockMixin.RUNS_OUT, true));
+            Campfires.tick(helper, 1);
+            TestUtils.assertEquals(helper, helper.getBlockState(POS), kind.state(true, true), "saved infinite campfire that runs out");
         }
         helper.succeed();
     }
