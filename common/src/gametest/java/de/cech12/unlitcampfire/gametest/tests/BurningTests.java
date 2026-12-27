@@ -3,7 +3,6 @@ package de.cech12.unlitcampfire.gametest.tests;
 import de.cech12.unlitcampfire.gametest.Campfires;
 import de.cech12.unlitcampfire.gametest.Config;
 import de.cech12.unlitcampfire.gametest.GameTestPlatform;
-import de.cech12.unlitcampfire.gametest.KnownIssues;
 import de.cech12.unlitcampfire.gametest.Platforms;
 import de.cech12.unlitcampfire.gametest.TestUtils;
 import de.cech12.unlitcampfire.gametest.UnlitCampfireGameTests;
@@ -40,7 +39,6 @@ import net.minecraft.world.phys.Vec3;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Placing, lighting and burning out.
@@ -315,21 +313,14 @@ public final class BurningTests {
     }
 
     /**
-     * Forge changes the default state only on dedicated servers. In singleplayer worlds the campfires are unlit by
+     * Regression test for #111: Forge changes the default state only on dedicated servers. In singleplayer worlds the campfires are unlit by
      * default, but campfires of structures must burn infinitely, too.
      */
     public static void generatedCampfiresInSingleplayer(GameTestHelper helper) {
-        if (Platforms.current().equals(Platforms.NEOFORGE)) {
-            helper.succeed(); // the default state is always changed there, also in singleplayer
-            return;
-        }
         Map<String, String> vanilla = Map.of("lit", "true", "facing", "north", "signal_fire", "false", "waterlogged", "false");
         for (Campfires kind : Campfires.values()) {
-            withDefaultState(kind, kind.state(false, false), () -> {
-                BlockState generated = generatedCampfire(helper, kind, vanilla);
-                KnownIssues.check(helper, "KI-6: generated campfires go out in singleplayer worlds", Set.of(Platforms.FORGE), () ->
-                        TestUtils.assertEquals(helper, generated, kind.state(true, true), "campfire of a vanilla structure"));
-            });
+            withDefaultState(kind, kind.state(false, false), () ->
+                    TestUtils.assertEquals(helper, generatedCampfire(helper, kind, vanilla), kind.state(true, true), "campfire of a vanilla structure"));
         }
         helper.succeed();
     }
