@@ -6,6 +6,7 @@ import de.cech12.unlitcampfire.gametest.tests.BlockStateTests;
 import de.cech12.unlitcampfire.gametest.tests.BurnableTests;
 import de.cech12.unlitcampfire.gametest.tests.BurningTests;
 import de.cech12.unlitcampfire.gametest.tests.ConfigTests;
+import de.cech12.unlitcampfire.gametest.tests.HudTests;
 import de.cech12.unlitcampfire.gametest.tests.MetaTests;
 import de.cech12.unlitcampfire.gametest.tests.RainTests;
 import de.cech12.unlitcampfire.gametest.tests.SleepTests;
@@ -48,6 +49,7 @@ public final class UnlitCampfireGameTests {
             BurnableTests.register(collector);
             BurningTests.register(collector);
             ConfigTests.register(collector);
+            HudTests.register(collector);
             MetaTests.register(collector);
             RainTests.register(collector);
             SleepTests.register(collector);
