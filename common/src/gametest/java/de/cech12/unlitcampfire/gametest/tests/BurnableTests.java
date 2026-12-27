@@ -3,27 +3,27 @@ package de.cech12.unlitcampfire.gametest.tests;
 import de.cech12.unlitcampfire.ModTags;
 import de.cech12.unlitcampfire.gametest.Campfires;
 import de.cech12.unlitcampfire.gametest.Config;
-import de.cech12.unlitcampfire.gametest.KnownIssues;
-import de.cech12.unlitcampfire.gametest.Platforms;
 import de.cech12.unlitcampfire.gametest.Resources;
 import de.cech12.unlitcampfire.gametest.TestUtils;
 import de.cech12.unlitcampfire.gametest.UnlitCampfireGameTests;
 import de.cech12.unlitcampfire.mixinaccess.ICampfireBlockMixin;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.entity.CampfireBlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Using items on a lit campfire: burnable items extend the lit time, magma cream makes it infinite.
@@ -48,6 +48,8 @@ public final class BurnableTests {
         tests.add("burnable/changing_the_lit_time", BurnableTests::changingTheLitTime);
         tests.add("burnable/stack_with_remainder", BurnableTests::stackWithRemainder);
         tests.add("burnable/infinite_campfire_does_not_run_out", BurnableTests::infiniteCampfireDoesNotRunOut);
+        tests.add("burnable/off_hand", BurnableTests::offHand);
+        tests.add("burnable/magma_cream_without_burnables", BurnableTests::magmaCreamWithoutBurnables);
     }
 
     /** Uses the stack on the campfire and returns the player. */
@@ -213,7 +215,7 @@ public final class BurnableTests {
         helper.succeed();
     }
 
-    /** Only one item of a stack is used, also if it leaves a container (stackable only with other mods or data packs). */
+    /** Regression test for #109: only one item of a stack is used, also if it leaves a container (stackable only with other mods or data packs). */
     public static void stackWithRemainder(GameTestHelper helper) {
         for (Campfires kind : Campfires.values()) {
             CampfireBlockEntity campfire = kind.placeLit(helper);
@@ -222,13 +224,13 @@ public final class BurnableTests {
             stack.setCount(3);
             ServerPlayer player = use(helper, GameType.SURVIVAL, stack);
             TestUtils.assertEquals(helper, Campfires.litTime(campfire), -20000L, "lit time after adding lava");
-            KnownIssues.check(helper, "KI-4: a burnable that leaves a container deletes the rest of the stack", Set.of(Platforms.FABRIC, Platforms.FORGE, Platforms.NEOFORGE), () ->
-                    TestUtils.assertEquals(helper, player.getInventory().countItem(Items.LAVA_BUCKET), 2, "remaining lava buckets"));
+            helper.assertTrue(player.getMainHandItem().is(Items.LAVA_BUCKET) && player.getMainHandItem().getCount() == 2, "main hand contains " + player.getMainHandItem() + " instead of 2 lava buckets");
+            TestUtils.assertEquals(helper, player.getInventory().countItem(Items.BUCKET), 1, "empty buckets");
         }
         helper.succeed();
     }
 
-    /** A campfire that is made infinite shortly before it goes out gets its full light back. */
+    /** Regression test for #108: a campfire that is made infinite shortly before it goes out gets its full light back. */
     public static void infiniteCampfireDoesNotRunOut(GameTestHelper helper) {
         for (Campfires kind : Campfires.values()) {
             kind.placeLit(helper);
@@ -236,10 +238,40 @@ public final class BurnableTests {
             helper.assertTrue(helper.getBlockState(POS).getValue(ICampfireBlockMixin.RUNS_OUT), "test setup broken: does not run out");
             use(helper, GameType.SURVIVAL, new ItemStack(Items.MAGMA_CREAM));
             Campfires.tick(helper, 1);
-            BlockState infinite = helper.getBlockState(POS);
-            TestUtils.assertEquals(helper, infinite.setValue(ICampfireBlockMixin.RUNS_OUT, false), kind.state(true, true), "campfire after using magma cream");
-            KnownIssues.check(helper, "KI-5: a campfire that is made infinite while it runs out keeps the lower light", Set.of(Platforms.FABRIC, Platforms.FORGE, Platforms.NEOFORGE), () ->
-                    helper.assertFalse(infinite.getValue(ICampfireBlockMixin.RUNS_OUT), "the infinite campfire still runs out"));
+            TestUtils.assertEquals(helper, helper.getBlockState(POS), kind.state(true, true), "campfire after using magma cream");
+            // campfires of worlds that were saved before the fix
+            kind.place(helper, kind.state(true, true).setValue(ICampfireBlockMixin.RUNS_OUT, true));
+            Campfires.tick(helper, 1);
+            TestUtils.assertEquals(helper, helper.getBlockState(POS), kind.state(true, true), "saved infinite campfire that runs out");
+        }
+        helper.succeed();
+    }
+
+    /** Burnables are used and replaced in the hand that holds them. */
+    public static void offHand(GameTestHelper helper) {
+        for (Campfires kind : Campfires.values()) {
+            Map.of(Items.STICK, new ItemStack(Items.STICK), Items.LAVA_BUCKET, new ItemStack(Items.BUCKET)).forEach((item, remaining) -> {
+                CampfireBlockEntity campfire = kind.placeLit(helper);
+                ServerPlayer player = TestUtils.player(helper, GameType.SURVIVAL, ItemStack.EMPTY);
+                player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(item, item == Items.STICK ? 2 : 1));
+                BlockPos pos = helper.absolutePos(POS);
+                player.gameMode.useItemOn(player, helper.getLevel(), player.getOffhandItem(), InteractionHand.OFF_HAND, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                TestUtils.assertEquals(helper, Campfires.litTime(campfire), item == Items.STICK ? -100L : -20000L, "lit time after adding " + item);
+                helper.assertTrue(ItemStack.matches(player.getOffhandItem(), remaining), "off hand contains " + player.getOffhandItem() + " instead of " + remaining);
+                assertHand(helper, player, ItemStack.EMPTY);
+            });
+        }
+        helper.succeed();
+    }
+
+    /** The option for burnables does not affect the items that make a campfire infinite. */
+    public static void magmaCreamWithoutBurnables(GameTestHelper helper) {
+        for (Campfires kind : Campfires.values()) {
+            Config.with(kind.option("X_ADDING_BURNABLES"), false, () -> {
+                kind.placeLit(helper);
+                assertHand(helper, use(helper, GameType.SURVIVAL, new ItemStack(Items.MAGMA_CREAM)), ItemStack.EMPTY);
+                TestUtils.assertEquals(helper, helper.getBlockState(POS), kind.state(true, true), "campfire after using magma cream");
+            });
         }
         helper.succeed();
     }
