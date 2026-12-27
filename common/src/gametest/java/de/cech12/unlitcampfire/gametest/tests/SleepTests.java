@@ -4,6 +4,7 @@ import de.cech12.unlitcampfire.CommonLoader;
 import de.cech12.unlitcampfire.gametest.Campfires;
 import de.cech12.unlitcampfire.gametest.Config;
 import de.cech12.unlitcampfire.gametest.GameTestPlatform;
+import de.cech12.unlitcampfire.gametest.IGameTestPlatform.SleepAdjustment;
 import de.cech12.unlitcampfire.gametest.Night;
 import de.cech12.unlitcampfire.gametest.TestUtils;
 import de.cech12.unlitcampfire.gametest.UnlitCampfireGameTests;
@@ -31,6 +32,7 @@ public final class SleepTests {
         tests.add("sleep/option", SleepTests::option);
         tests.add("sleep/not_affected_campfires", SleepTests::notAffectedCampfires);
         tests.add("sleep/campfire_that_was_not_saved", SleepTests::campfireThatWasNotSaved);
+        tests.add("sleep/wake_up_time_of_other_mods", SleepTests::wakeUpTimeOfOtherMods);
     }
 
     /** A campfire that was already saved, see {@link #campfireThatWasNotSaved} for a new one. */
@@ -119,6 +121,32 @@ public final class SleepTests {
         Config.with("CAMPFIRE_AFFECTED_BY_SLEEP_TIME", true, () -> CommonLoader.updateCampfiresAfterSleep(helper.getLevel(), 700));
         TestUtils.assertEquals(helper, Campfires.litTime(campfire), 710L, "lit time after sleeping 700 ticks");
         helper.succeed();
+    }
+
+    /**
+     * Other mods can change the wake-up time with the event of the loader. Fabric has no such event, and not every loader
+     * knows every adjustment.
+     */
+    public static void wakeUpTimeOfOtherMods(GameTestHelper helper) {
+        long now = helper.getLevel().getDayTime();
+        assertSleepFinished(helper, SleepAdjustment.ABSOLUTE, now + 700, 700);
+        assertSleepFinished(helper, SleepAdjustment.ABSOLUTE, now, 0);
+        assertSleepFinished(helper, SleepAdjustment.RELATIVE, 300, 300);
+        assertSleepFinished(helper, SleepAdjustment.RELATIVE, 0, 0);
+        assertSleepFinished(helper, SleepAdjustment.WAKE_UP_MARKER, 0, 24000 - now % 24000);
+        assertSleepFinished(helper, SleepAdjustment.UNKNOWN_MARKER, 0, 0);
+        helper.succeed();
+    }
+
+    private static void assertSleepFinished(GameTestHelper helper, SleepAdjustment adjustment, long ticks, long expected) {
+        for (Campfires kind : Campfires.values()) {
+            CampfireBlockEntity campfire = saved(helper, kind.placeLit(helper));
+            Config.with(kind.option("X_AFFECTED_BY_SLEEP_TIME"), true, () -> {
+                if (GameTestPlatform.INSTANCE.postSleepFinished(helper.getLevel(), adjustment, ticks)) {
+                    TestUtils.assertEquals(helper, Campfires.litTime(campfire), expected, "lit time of " + kind + " after " + adjustment + " " + ticks);
+                }
+            });
+        }
     }
 
 }
