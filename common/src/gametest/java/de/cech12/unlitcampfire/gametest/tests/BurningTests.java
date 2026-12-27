@@ -15,8 +15,10 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.network.protocol.game.ClientboundLevelEventPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -24,11 +26,14 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.entity.CampfireBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 import java.util.Map;
@@ -58,6 +63,12 @@ public final class BurningTests {
         tests.add("burning/default_state_is_stable", BurningTests::defaultStateIsStable);
         tests.add("burning/lit_time_is_saved", BurningTests::litTimeIsSaved);
         tests.add("burning/still_cooks_food", BurningTests::stillCooksFood);
+        tests.add("burning/lit_by_burning_arrow", BurningTests::litByBurningArrow);
+        tests.add("burning/put_out_by_water", BurningTests::putOutByWater);
+        tests.add("burning/keeps_food_and_properties", BurningTests::keepsFoodAndProperties);
+        tests.add("burning/plays_extinguish_sound", BurningTests::playsExtinguishSound);
+        tests.add("burning/runs_out_from_the_beginning", BurningTests::runsOutFromTheBeginning);
+        tests.add("burning/lit_time_marks_chunk_as_changed", BurningTests::litTimeMarksChunkAsChanged);
     }
 
     /** The main feature: a placed campfire is unlit, burns not infinitely and keeps the vanilla properties. */
@@ -323,6 +334,106 @@ public final class BurningTests {
             helper.assertItemEntityCountIs(Items.COOKED_COD, POS, 3, 1);
         }
         helper.succeed();
+    }
+
+    /** Burning projectiles light both campfires, like in vanilla. */
+    public static void litByBurningArrow(GameTestHelper helper) {
+        Map<Campfires, BlockPos> positions = Map.of(Campfires.CAMPFIRE, POS, Campfires.SOUL_CAMPFIRE, POS.north(2));
+        positions.forEach((kind, pos) -> {
+            helper.setBlock(pos, kind.state(false, false));
+            var arrow = helper.spawn(EntityTypes.ARROW, Vec3.atBottomCenterOf(pos.above(2)));
+            arrow.igniteForSeconds(100);
+            arrow.setDeltaMovement(0, -1, 0);
+        });
+        helper.succeedWhen(() -> positions.forEach((kind, pos) ->
+                TestUtils.assertEquals(helper, helper.getBlockState(pos), kind.state(true, false), "campfire hit by a burning arrow")));
+    }
+
+    /** Water puts out a campfire, and a campfire that is placed in water is waterlogged. */
+    public static void putOutByWater(GameTestHelper helper) {
+        for (Campfires kind : Campfires.values()) {
+            BlockState unlitInWater = kind.state(false, false).setValue(CampfireBlock.WATERLOGGED, true);
+            kind.placeLit(helper);
+            ((CampfireBlock) kind.block()).placeLiquid(helper.getLevel(), helper.absolutePos(POS), helper.getBlockState(POS), Fluids.WATER.defaultFluidState());
+            TestUtils.assertEquals(helper, helper.getBlockState(POS), unlitInWater, "campfire after adding water");
+            helper.setBlock(POS, Blocks.WATER);
+            ServerPlayer player = TestUtils.player(helper, GameType.SURVIVAL, new ItemStack(kind.block()));
+            helper.placeAt(player, player.getMainHandItem(), POS.below(), Direction.UP);
+            TestUtils.assertEquals(helper, helper.getBlockState(POS), unlitInWater.setValue(CampfireBlock.FACING, Direction.SOUTH), "campfire placed in water");
+            helper.setBlock(POS, Blocks.AIR);
+        }
+        helper.succeed();
+    }
+
+    /** Going out only changes the lit state: the food stays on the campfire. */
+    public static void keepsFoodAndProperties(GameTestHelper helper) {
+        for (Campfires kind : Campfires.values()) {
+            BlockState lit = kind.state(true, false).setValue(CampfireBlock.FACING, Direction.EAST).setValue(CampfireBlock.SIGNAL_FIRE, true);
+            CampfireBlockEntity campfire = kind.place(helper, lit);
+            Campfires.tick(helper, 1900);
+            campfire.placeFood(helper.getLevel(), null, new ItemStack(Items.COD));
+            Campfires.tick(helper, 100);
+            TestUtils.assertEquals(helper, helper.getBlockState(POS), lit.setValue(CampfireBlock.LIT, false), "campfire that went out");
+            helper.assertTrue(helper.getBlockEntity(POS, CampfireBlockEntity.class) == campfire, "the block entity was replaced");
+            helper.assertTrue(campfire.getItems().getFirst().is(Items.COD), "food on the campfire: " + campfire.getItems());
+        }
+        helper.succeed();
+    }
+
+    /** Players nearby hear a campfire that goes out or breaks. */
+    public static void playsExtinguishSound(GameTestHelper helper) {
+        for (Campfires kind : Campfires.values()) {
+            for (boolean breaks : new boolean[]{false, true}) {
+                Config.with(Map.of(kind.option("X_LIT_TIME"), 50, kind.option("X_BREAKS_WHEN_UNLIT_BY_TIME"), breaks), () -> {
+                    kind.placeLit(helper);
+                    TestUtils.assertEquals(helper, extinguishSounds(helper, 49), 0L, "sounds of a burning " + kind);
+                    TestUtils.assertEquals(helper, extinguishSounds(helper, 1), 1L, "sounds of a " + kind + " that goes out, breaks: " + breaks);
+                });
+            }
+        }
+        helper.succeed();
+    }
+
+    private static long extinguishSounds(GameTestHelper helper, int ticks) {
+        return TestUtils.packetsDuring(helper, () -> Campfires.tick(helper, ticks)).stream()
+                .filter(packet -> packet instanceof ClientboundLevelEventPacket event
+                        && event.getType() == LevelEvent.SOUND_EXTINGUISH_FIRE && event.getPos().equals(helper.absolutePos(POS)))
+                .count();
+    }
+
+    /** The time of the lower light can be longer than the lit time. */
+    public static void runsOutFromTheBeginning(GameTestHelper helper) {
+        for (Campfires kind : Campfires.values()) {
+            Config.with(Map.of(kind.option("X_LIT_TIME"), 100, kind.option("X_RUN_OUT_INDICATOR_TIME"), 200), () -> {
+                kind.placeLit(helper);
+                Campfires.tick(helper, 1);
+                TestUtils.assertEquals(helper, helper.getBlockState(POS), kind.state(true, false).setValue(ICampfireBlockMixin.RUNS_OUT, true), "campfire after one tick");
+                TestUtils.assertEquals(helper, Campfires.ticksUntilUnlit(helper, 1000), 99, "remaining lit time");
+                TestUtils.assertEquals(helper, helper.getBlockState(POS), kind.state(false, false), "campfire that went out");
+            });
+        }
+        helper.succeed();
+    }
+
+    /** Otherwise, the lit time is lost after leaving the world. */
+    public static void litTimeMarksChunkAsChanged(GameTestHelper helper) {
+        for (Campfires kind : Campfires.values()) {
+            var access = Campfires.access(kind.placeLit(helper));
+            Campfires.tick(helper, 10);
+            assertMarksChunkAsChanged(helper, "burning for a second", () -> Campfires.tick(helper, 20));
+            assertMarksChunkAsChanged(helper, "adding lit time", () -> access.unlitCampfire$addLitTime(5));
+            assertMarksChunkAsChanged(helper, "removing lit time", () -> access.unlitCampfire$removeLitTime(5));
+        }
+        helper.succeed();
+    }
+
+    private static void assertMarksChunkAsChanged(GameTestHelper helper, String action, Runnable code) {
+        var chunk = helper.getLevel().getChunkAt(helper.absolutePos(POS));
+        chunk.tryMarkSaved();
+        code.run();
+        boolean changed = chunk.isUnsaved();
+        chunk.markUnsaved(); // the chunk was not really saved
+        helper.assertTrue(changed, "the chunk is not saved after " + action);
     }
 
 }

@@ -1,18 +1,27 @@
 package de.cech12.unlitcampfire.gametest;
 
+import de.cech12.unlitcampfire.compat.JadeCompat;
 import de.cech12.unlitcampfire.platform.FabricConfigHelper;
 import me.shedaniel.autoconfig.AutoConfig;
 import net.fabricmc.api.ModInitializer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
+import snownee.jade.api.BlockAccessor;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.Proxy;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Thin Fabric adapter for the common game tests. Only part of the gametest source set (separate test mod).
@@ -110,6 +119,29 @@ public final class FabricGameTestAdapter implements ModInitializer, IGameTestPla
     @Override
     public boolean canEnchant(ItemStack stack, Holder<Enchantment> enchantment) {
         return enchantment.value().canEnchant(stack);
+    }
+
+    @Override
+    public boolean postSleepFinished(ServerLevel level, SleepAdjustment adjustment, long ticks) {
+        return false; // Fabric has no event to change the wake-up time
+    }
+
+    @Override
+    public Optional<CompoundTag> jadeServerData(ServerLevel level, BlockPos pos) {
+        BlockAccessor accessor = (BlockAccessor) Proxy.newProxyInstance(BlockAccessor.class.getClassLoader(), new Class<?>[]{BlockAccessor.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "getBlockState" -> level.getBlockState(pos);
+                    case "getBlockEntity" -> level.getBlockEntity(pos);
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+        CompoundTag data = new CompoundTag();
+        new JadeCompat().appendServerData(data, accessor);
+        return Optional.of(data);
+    }
+
+    @Override
+    public Optional<List<Component>> theOneProbeTexts(ServerLevel level, BlockPos pos) {
+        return Optional.empty();
     }
 
 }
