@@ -1,6 +1,7 @@
 package de.cech12.unlitcampfire.gametest;
 
 import com.electronwill.nightconfig.core.CommentedConfig;
+import de.cech12.unlitcampfire.Constants;
 import de.cech12.unlitcampfire.platform.ForgeConfigHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -12,7 +13,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.event.level.SleepFinishedTimeEvent;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.ConfigTracker;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.fml.event.config.ModConfigEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.registries.RegisterEvent;
 
@@ -152,6 +157,14 @@ public final class ForgeGameTestAdapter implements IGameTestPlatform {
     @Override
     public Optional<List<Component>> theOneProbeTexts(ServerLevel level, BlockPos pos) {
         return Optional.empty();
+    }
+
+    @Override
+    public void fireConfigReload() {
+        ModConfig config = ConfigTracker.configSets().get(ModConfig.Type.SERVER).stream()
+                .filter(modConfig -> modConfig.getModId().equals(Constants.MOD_ID)).findFirst().orElseThrow();
+        var container = ModList.getModContainerById(Constants.MOD_ID).orElseThrow();
+        ModConfigEvent.Reloading.getBus(container.getModBusGroup()).post(new ModConfigEvent.Reloading(config));
     }
 
 }

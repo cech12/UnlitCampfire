@@ -2,6 +2,8 @@ package de.cech12.unlitcampfire.gametest.tests;
 
 import de.cech12.unlitcampfire.gametest.Campfires;
 import de.cech12.unlitcampfire.gametest.Config;
+import de.cech12.unlitcampfire.gametest.GameTestPlatform;
+import de.cech12.unlitcampfire.gametest.KnownIssues;
 import de.cech12.unlitcampfire.gametest.Platforms;
 import de.cech12.unlitcampfire.gametest.TestUtils;
 import de.cech12.unlitcampfire.gametest.UnlitCampfireGameTests;
@@ -35,8 +37,10 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 
+import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Placing, lighting and burning out.
@@ -60,8 +64,10 @@ public final class BurningTests {
         tests.add("burning/infinite", BurningTests::infinite);
         tests.add("burning/generated_campfires", BurningTests::generatedCampfires);
         tests.add("burning/generated_campfires_can_be_finite", BurningTests::generatedCampfiresCanBeFinite);
+        tests.add("burning/generated_campfires_in_singleplayer", BurningTests::generatedCampfiresInSingleplayer);
         tests.add("burning/default_state_is_stable", BurningTests::defaultStateIsStable);
         tests.add("burning/lit_time_is_saved", BurningTests::litTimeIsSaved);
+        tests.add("burning/lit_time_of_other_worlds", BurningTests::litTimeOfOtherWorlds);
         tests.add("burning/still_cooks_food", BurningTests::stillCooksFood);
         tests.add("burning/lit_by_burning_arrow", BurningTests::litByBurningArrow);
         tests.add("burning/put_out_by_water", BurningTests::putOutByWater);
@@ -283,15 +289,65 @@ public final class BurningTests {
         helper.succeed();
     }
 
-    /** Forge and NeoForge use the option only when the config file is loaded, which is not possible in a test. */
+    /** Generated campfires are lit but go out like others when the option is disabled. Placed campfires stay unlit. */
     public static void generatedCampfiresCanBeFinite(GameTestHelper helper) {
-        if (Platforms.current().equals(Platforms.FABRIC)) {
-            for (Campfires kind : Campfires.values()) {
-                Config.with(kind.option("GENERATED_X_IS_LIT_INFINITELY"), false, () ->
-                        TestUtils.assertEquals(helper, generatedCampfire(helper, kind, Map.of("lit", "true")), kind.state(true, false), "campfire with the option disabled"));
+        for (Campfires kind : Campfires.values()) {
+            BlockState before = kind.block().defaultBlockState();
+            try {
+                Config.with(kind.option("GENERATED_X_IS_LIT_INFINITELY"), false, () -> {
+                    GameTestPlatform.INSTANCE.fireConfigReload();
+                    BlockState generated = generatedCampfire(helper, kind, Map.of("lit", "true"));
+                    TestUtils.assertEquals(helper, generated, kind.state(true, false), "campfire with the option disabled");
+                    kind.place(helper, generated);
+                    TestUtils.assertEquals(helper, Campfires.ticksUntilUnlit(helper, 3000), 2000, "lit time of a generated " + kind);
+                    TestUtils.assertEquals(helper, generatedCampfire(helper, kind.other(), Map.of("lit", "true")), kind.other().state(true, true), "other campfire");
+                    helper.setBlock(POS, Blocks.AIR);
+                    ServerPlayer player = TestUtils.player(helper, GameType.SURVIVAL, new ItemStack(kind.block()));
+                    helper.placeAt(player, player.getMainHandItem(), POS.below(), Direction.UP);
+                    TestUtils.assertEquals(helper, helper.getBlockState(POS), kind.state(false, false).setValue(CampfireBlock.FACING, Direction.SOUTH), "placed campfire");
+                });
+            } finally {
+                GameTestPlatform.INSTANCE.fireConfigReload();
             }
+            TestUtils.assertEquals(helper, kind.block().defaultBlockState(), before, "default state after enabling the option again");
         }
         helper.succeed();
+    }
+
+    /**
+     * Forge changes the default state only on dedicated servers. In singleplayer worlds the campfires are unlit by
+     * default, but campfires of structures must burn infinitely, too.
+     */
+    public static void generatedCampfiresInSingleplayer(GameTestHelper helper) {
+        if (Platforms.current().equals(Platforms.NEOFORGE)) {
+            helper.succeed(); // the default state is always changed there, also in singleplayer
+            return;
+        }
+        Map<String, String> vanilla = Map.of("lit", "true", "facing", "north", "signal_fire", "false", "waterlogged", "false");
+        for (Campfires kind : Campfires.values()) {
+            withDefaultState(kind, kind.state(false, false), () -> {
+                BlockState generated = generatedCampfire(helper, kind, vanilla);
+                KnownIssues.check(helper, "KI-6: generated campfires go out in singleplayer worlds", Set.of(Platforms.FORGE), () ->
+                        TestUtils.assertEquals(helper, generated, kind.state(true, true), "campfire of a vanilla structure"));
+            });
+        }
+        helper.succeed();
+    }
+
+    private static void withDefaultState(Campfires kind, BlockState state, Runnable code) {
+        try {
+            Method registerDefaultState = Block.class.getDeclaredMethod("registerDefaultState", BlockState.class);
+            registerDefaultState.setAccessible(true);
+            BlockState previous = kind.block().defaultBlockState();
+            registerDefaultState.invoke(kind.block(), state);
+            try {
+                code.run();
+            } finally {
+                registerDefaultState.invoke(kind.block(), previous);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot change the default state", e);
+        }
     }
 
     /**
@@ -435,6 +491,23 @@ public final class BurningTests {
         boolean changed = chunk.isUnsaved();
         chunk.markUnsaved(); // the chunk was not really saved
         helper.assertTrue(changed, "the chunk is not saved after " + action);
+    }
+
+    /** Campfires of worlds without this mod have no saved time. They start with the full lit time. */
+    public static void litTimeOfOtherWorlds(GameTestHelper helper) {
+        for (Campfires kind : Campfires.values()) {
+            CampfireBlockEntity campfire = kind.placeLit(helper);
+            Campfires.tick(helper, 700);
+            var registries = helper.getLevel().registryAccess();
+            CompoundTag saved = campfire.saveWithoutMetadata(registries);
+            helper.assertTrue(saved.contains("CampfireLitTime"), "test setup broken: the lit time is not saved");
+            saved.remove("CampfireLitTime");
+            CampfireBlockEntity loaded = kind.placeLit(helper);
+            loaded.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, registries, saved));
+            TestUtils.assertEquals(helper, Campfires.litTime(loaded), 0L, "lit time after loading");
+            TestUtils.assertEquals(helper, Campfires.ticksUntilUnlit(helper, 3000), 2000, "remaining lit time after loading");
+        }
+        helper.succeed();
     }
 
 }
