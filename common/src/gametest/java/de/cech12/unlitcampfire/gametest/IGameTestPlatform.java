@@ -98,4 +98,10 @@ public interface IGameTestPlatform {
      */
     Optional<List<Component>> theOneProbeTexts(ServerLevel level, BlockPos pos);
 
+    /**
+     * Notifies the mod that the config file was changed, like the loader does it. The mod uses the current config
+     * values. Does nothing on loaders without such an event (Fabric).
+     */
+    void fireConfigReload();
+
 }
