@@ -18,10 +18,11 @@ import org.spongepowered.asm.mixin.injection.At;
 /**
  * Structure files know the vanilla properties, but not the property "infinite". The default state of the campfires cannot
  * be used for generated campfires, because Minecraft saves default states without properties, so another default state
- * changes the campfires in existing worlds.
+ * changes the campfires in existing worlds. (Forge and NeoForge change it on dedicated servers, NeoForge also in
+ * singleplayer. The result is the same there.)
  */
 @Mixin(StructureTemplate.class)
-public abstract class MixinStructureTemplate {
+public abstract class StructureTemplateMixin {
 
     @WrapOperation(method = "loadPalette", at = @At(value = "INVOKE", target = "Lnet/minecraft/nbt/NbtUtils;readBlockState(Lnet/minecraft/core/HolderGetter;Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/world/level/block/state/BlockState;"))
     private BlockState readBlockStateProxy(HolderGetter<Block> blocks, CompoundTag tag, Operation<BlockState> original) {

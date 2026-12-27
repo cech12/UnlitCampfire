@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/) a
 ### Fixed
 - campfires that were made infinite while they ran out kept their lower light forever #108
 - using a stack of burnables that leave a container (possible with other mods or data packs) deleted the whole stack #109
+- generated campfires went out in singleplayer worlds, the options for generated campfires had no effect there (Forge) #111
 
 ## [26.4-4.3.0.0] - 2026-12-27
 ### Changed
