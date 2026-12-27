@@ -3,6 +3,10 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/) and this project adheres to [this versioning scheme](https://gist.github.com/cech12/69319028e88c50349a6b044000a6607b).
 
+## [26.4-4.3.0.0] - 2026-12-27
+### Changed
+- updated to Minecraft 26.4 and 26.4.1 (Fabric 0.169.4+26.4, NeoForge 26.4.0.34-beta, Forge 67.0.8)
+
 ## [26.3-4.2.2.2] - 2026-12-26
 ### Fixed
 - the options for generated campfires (`GENERATED_CAMPFIRE_IS_LIT_INFINITELY`, `GENERATED_SOUL_CAMPFIRE_IS_LIT_INFINITELY`) had no effect, so campfires of new structures went out (Fabric/Quilt) #95

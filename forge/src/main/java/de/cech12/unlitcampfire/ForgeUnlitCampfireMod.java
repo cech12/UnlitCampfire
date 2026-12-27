@@ -1,17 +1,20 @@
 package de.cech12.unlitcampfire;
 
+import de.cech12.unlitcampfire.platform.ForgeConfigHelper;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraftforge.event.level.SleepFinishedTimeEvent;
 import net.minecraftforge.eventbus.api.listener.Priority;
 import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 
 @SuppressWarnings("unused")
 @Mod(Constants.MOD_ID)
 @Mod.EventBusSubscriber(modid = Constants.MOD_ID)
 public class ForgeUnlitCampfireMod {
 
-    public ForgeUnlitCampfireMod() {
+    public ForgeUnlitCampfireMod(FMLJavaModLoadingContext context) {
+        ForgeConfigHelper.registerConfig(context);
         CommonLoader.init();
     }
 
