@@ -129,12 +129,14 @@ are affected by a known issue (see below).
 
 | Feature | Test(s) |
 |---|---|
-| Campfires are placed unlit and can be lit | `burning/placed_unlit`, `burning/lit_with_flint_and_steel` |
+| Campfires are placed unlit and can be lit | `burning/placed_unlit`, `burning/lit_with_flint_and_steel`, `burning/lit_by_burning_arrow` |
+| Water puts them out | `burning/put_out_by_water` |
 | They go out after the lit time, also really ticked by the game | `burning/lit_time`, `burning/goes_out_in_the_world` |
+| Going out plays a sound and keeps the food | `burning/plays_extinguish_sound`, `burning/keeps_food_and_properties` |
 | Lit time 0, infinite campfires | `burning/lit_time_zero_burns_forever`, `burning/infinite` |
-| The time starts again after lighting and is saved | `burning/time_starts_again_after_lighting`, `burning/lit_time_is_saved` |
+| The time starts again after lighting and is saved | `burning/time_starts_again_after_lighting`, `burning/lit_time_is_saved`, `burning/lit_time_marks_chunk_as_changed` |
 | Campfires can break when they are burned out | `burning/breaks_when_burned_out` |
-| Lower light before going out | `burning/runs_out_indicator`, `burning/runs_out_light` |
+| Lower light before going out | `burning/runs_out_indicator`, `burning/runs_out_light`, `burning/runs_out_from_the_beginning` |
 | Generated campfires burn infinitely (can be disabled), existing campfires do not change | `burning/generated_campfires`, `burning/generated_campfires_can_be_finite`, `burning/default_state_is_stable` |
 | Vanilla cooking still works | `burning/still_cooks_food` |
 
@@ -149,19 +151,31 @@ are affected by a known issue (see below).
 | Feature | Test(s) |
 |---|---|
 | Burnables extend the time up to a maximum | `burnable/extends_the_lit_time`, `burnable/maximum`, `burnable/changing_the_lit_time` |
-| Containers are kept, nothing is consumed in creative mode | `burnable/keeps_the_bucket`, `burnable/creative_mode` |
+| Containers are kept, nothing is consumed in creative mode | `burnable/keeps_the_bucket`, `burnable/stack_with_remainder` (KI-4), `burnable/creative_mode` |
 | Other items, unlit and infinite campfires, disabled option | `burnable/other_items`, `burnable/unlit_or_infinite_campfire`, `burnable/can_be_disabled` |
 | The light is normal again after adding burnables | `burnable/removes_the_runs_out_indicator` |
-| Magma cream and items of data packs make a campfire infinite | `burnable/magma_cream_makes_infinite`, `burnable/infinite_items_of_data_packs` |
+| Magma cream and items of data packs make a campfire infinite | `burnable/magma_cream_makes_infinite`, `burnable/infinite_campfire_does_not_run_out` (KI-5), `burnable/infinite_items_of_data_packs` |
 
 ### Rain and sleeping
 
 | Feature | Test(s) |
 |---|---|
-| Campfires go out in the rain, short showers do not add up, a roof protects them | `rain/goes_out`, `rain/time_starts_again`, `rain/roof` |
-| Infinite campfires ignore the rain, vanilla behavior with lit time 0 and rain time -1 | `rain/infinite_campfires`, `rain/without_mod_behavior` |
+| Campfires go out in the rain, short showers do not add up, a roof protects them | `rain/goes_out`, `rain/time_starts_again`, `rain/time_starts_again_after_lighting`, `rain/roof` |
+| The rain time ends in the same tick as the lit time or the normal light | `rain/burned_out_in_the_same_tick` |
+| Infinite campfires ignore the rain, vanilla behavior with lit time 0 and rain time -1 | `rain/infinite_campfires`, `rain/lit_time_zero_goes_out` (#40), `rain/without_mod_behavior` |
 | Particle factor in the rain | `rain/particle_factor` |
 | Sleeping lets the campfires burn down | `sleep/sleeping_players`, `sleep/option`, `sleep/not_affected_campfires`, `sleep/campfire_that_was_not_saved` |
+| Other mods can change the wake-up time (Forge, NeoForge) | `sleep/wake_up_time_of_other_mods` |
+
+### HUD mods
+
+| Feature | Test(s) |
+|---|---|
+| Data for Jade (Fabric, NeoForge) | `hud/jade` |
+| Text of The One Probe (NeoForge) | `hud/the_one_probe` |
+
+The tests call the integration code directly with minimal implementations of the API interfaces. On loaders without the
+integration they pass without a check, like `sleep/wake_up_time_of_other_mods` on Fabric.
 
 ### Config
 
@@ -184,7 +198,12 @@ same correction, so there the tests check the range of the config definition, no
 
 ## Known issues
 
-None. Bugs that are found by a test and not fixed yet are listed here, and their tests are marked with `KnownIssues`.
+Bugs that are found by a test and not fixed yet are listed here, and their tests are marked with `KnownIssues`.
+
+| Id | Loader | Bug | Cause |
+|---|---|---|---|
+| KI-4 | all | A stack of burnables that leave a container (stackable only with other mods or data packs) is deleted completely, only one container is left | `CampfireBlockMixin#useProxy` replaces the whole stack in the hand with the container |
+| KI-5 | all | A campfire that is made infinite with magma cream while it runs out (last 600 ticks) keeps the lower light forever | `CampfireBlockMixin#useProxy` does not reset the block state `runs_out`, and infinite campfires do not update it anymore |
 
 ## Code coverage
 
@@ -199,15 +218,14 @@ Every `runGameTestServer` run measures the coverage of the mod classes with JaCo
 
 Not measured: the client and integration classes (`client`, `compat`) and the mixins, which contain most of the logic of this
 mod. The features above are tested completely nevertheless, but the numbers only show the classes around it. The rest are
-implicit constructors, the production environment, and sleeping with a wake-up time changed by other mods (NeoForge).
+implicit constructors and the production environment.
 
 ## Not tested automatically
 
 | Feature | Why | Manual check |
 |---|---|---|
 | Smoke and sounds in the rain | Client rendering (the number of effects is tested) | Look at a campfire in the rain |
-| Jade (Fabric, NeoForge) and The One Probe (NeoForge) | Need the other mod | Look at a burning campfire, the remaining time is shown |
-| Sleeping with mods that change the wake-up time (NeoForge) | Needs other mods | Sleep with such a mod next to a campfire, option "affected by sleep time" enabled |
+| Display of Jade (Fabric, NeoForge) and The One Probe (NeoForge) | Client rendering (the data is tested) | Look at a burning campfire, the remaining time is shown |
 | Compatibility with Lithium (Fabric) | Needs the other mod | Start with Lithium, light a campfire, wait until it goes out |
 | Config screen via ModMenu (Fabric) | Client GUI | Mods > Unlit Campfire > config, change values, reopen |
 | Creating and loading the config file | The tests change the config at runtime | Start a server, change the lit time in the file, restart, check it |
