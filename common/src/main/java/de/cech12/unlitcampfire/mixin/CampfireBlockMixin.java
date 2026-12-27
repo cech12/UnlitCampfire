@@ -12,6 +12,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUtils;
 import net.minecraft.world.item.ShovelItem;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
@@ -141,7 +142,8 @@ public abstract class CampfireBlockMixin extends BaseEntityBlock implements ICam
         if (!player.getAbilities().instabuild && cir.getReturnValue().consumesAction()) {
             ItemStack remainingStack = Services.PLATFORM.getRemainingStackAfterUsage(stack);
             if (remainingStack != ItemStack.EMPTY) {
-                player.setItemInHand(hand, remainingStack);
+                //only one item of the stack is used, the remaining stack stays in the hand
+                player.setItemInHand(hand, ItemUtils.createFilledResult(stack, player, remainingStack));
             } else {
                 stack.shrink(1);
             }

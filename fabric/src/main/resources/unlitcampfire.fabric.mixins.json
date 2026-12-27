@@ -4,8 +4,7 @@
   "compatibilityLevel": "JAVA_${java_version}",
   "refmap": "${mod_id}.refmap.json",
   "mixins": [
-    "MixinServerLevel",
-    "MixinStructureTemplate"
+    "MixinServerLevel"
   ],
   "client": [
   ],

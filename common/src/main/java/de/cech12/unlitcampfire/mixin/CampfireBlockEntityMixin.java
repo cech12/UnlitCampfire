@@ -166,6 +166,10 @@ public abstract class CampfireBlockEntityMixin extends BlockEntity implements IC
                 }
             } else {
                 mixinEntity.unlitCampfire$litTime = 0;
+                //infinite campfires never run out, so they get their full light back
+                if (state.hasProperty(ICampfireBlockMixin.RUNS_OUT) && state.getValue(ICampfireBlockMixin.RUNS_OUT)) {
+                    level.setBlockAndUpdate(pos, state.setValue(ICampfireBlockMixin.RUNS_OUT, false));
+                }
             }
             //if rain should unlit a campfire, and it is raining there
             int rainUnlitTime = Services.CONFIG.getRainUnlitTime(mixinEntity.unlitCampfire$isSoulCampfire());
